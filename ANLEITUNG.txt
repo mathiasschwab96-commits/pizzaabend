@@ -1,0 +1,125 @@
+PIZZAABEND – ANLEITUNG FÜR EINSTEIGER
+=====================================
+
+Pizzaabend ist eine Web-App. Sie liegt kostenlos bei GitHub Pages im Internet und wird
+von dort einmal auf Handy/Tablet installiert. Danach funktioniert sie auch ohne Internet
+(nur der Zwei-Geräte-Modus braucht Internet für den Verbindungsaufbau).
+
+
+1. REPOSITORY AUF GITHUB ANLEGEN UND GITHUB PAGES AKTIVIEREN
+-----------------------------------------------------------
+ 1. Auf https://github.com mit deinem Konto (mathiasschwab96-commits) anmelden.
+ 2. Oben rechts auf „+“ → „New repository“.
+ 3. Repository name:  pizzaabend
+    Sichtbarkeit: „Public“ (GitHub Pages ist im kostenlosen Konto nur für öffentliche
+    Repositories verfügbar). Rest so lassen → „Create repository“.
+ 4. Auf der neuen Seite auf den Link „uploading an existing file“ klicken
+    (oder „Add file“ → „Upload files“).
+ 5. Im Windows-Explorer den Ordner  Dokumente\Claude\pizzaabend  öffnen,
+    ALLE Dateien UND die Ordner „icons“ und „lib“ markieren (Strg+A) und in das
+    Browserfenster ziehen. Warten, bis alle Dateien in der Liste stehen.
+    Wichtig: index.html muss direkt oben im Repository liegen, nicht in einem Unterordner.
+ 6. Unten auf „Commit changes“ klicken.
+ 7. Oben im Repository auf „Settings“ → links „Pages“.
+    Bei „Build and deployment“ → Source: „Deploy from a branch“,
+    Branch: „main“ und Ordner „/ (root)“ → „Save“.
+ 8. 1–3 Minuten warten. Die App ist dann erreichbar unter:
+       https://mathiasschwab96-commits.github.io/pizzaabend/
+    (Oben in „Settings → Pages“ erscheint der Link, sobald sie fertig ist.)
+
+
+2. APP AM ANDROID-HANDY / -TABLET INSTALLIEREN
+---------------------------------------------
+ 1. Chrome öffnen und die Adresse eingeben:
+       https://mathiasschwab96-commits.github.io/pizzaabend/
+ 2. Oben rechts auf ⋮ (drei Punkte) → „App installieren“
+    (bei manchen Geräten: „Zum Startbildschirm hinzufügen“ → „Installieren“).
+ 3. Pizzaabend liegt jetzt als App mit Pizza-Symbol auf dem Startbildschirm und
+    startet im Vollbild.
+ Alternativ: In der App auf ⚙️ → „📲 Als App installieren“.
+
+ Beim ersten Start fragt die App: „Ein Gerät“ oder „Zwei Geräte“.
+ Beispiel-Zutaten sind schon da – du kannst sofort ausprobieren.
+ Das lässt sich jederzeit unter ⚙️ → „Modus / Gerät ändern“ umstellen.
+
+
+ SO LÄUFT EIN ABEND (EIN GERÄT)
+ ------------------------------
+ 1 Zutaten:   Antippen, was heute da ist (Häkchen). ⭐ = Standardzutat, ist bei jeder
+              Pizza vorausgewählt. ✏️ = bearbeiten. „＋ Neue Zutat“ für Neues.
+              → „Bestellungen starten“
+ 2 Bestellen: Handy/Tablet herumgeben. Jeder Gast tippt „Meine Pizza zusammenstellen“,
+              gibt seinen Namen ein, wählt den Belag, optional einen Wunsch, prüft und
+              tippt „Fertig“. Mehrere Pizzen pro Person sind kein Problem.
+              → unten „Zum Backen wechseln“ (oder ⚙️ → „3 · Backen“)
+ 3 Backen:    Oben steht die aktuelle Pizza mit Checkliste. Zeile antippen = abgehakt.
+              „❄️ Nach dem Backen“ kommt erst drauf, wenn die Pizza aus dem Ofen ist.
+              „Fertig gebacken“ → nächste Pizza. „◀ Zurück“ holt die letzte wieder.
+              Warteschlange: am ☰ ziehen = Reihenfolge ändern, 🎲 = zufällig mischen.
+              Der Bildschirm bleibt im Back-Modus an.
+ Ende:        „🏁 Abend beenden“ zeigt die Statistik. „Neuer Backtag“ legt den Abend ab,
+              behält die Zutaten und merkt sich, welche Zutaten beliebt waren.
+
+
+3. ZWEI GERÄTE KOPPELN
+---------------------
+ Beide Geräte brauchen Internet (WLAN oder mobile Daten) für den Verbindungsaufbau.
+
+ Am Gerät in der Küche (Backgerät):
+  1. App öffnen → „Zwei Geräte“ → „Backgerät“.
+  2. Es erscheinen ein QR-Code und ein Code mit 5 Zeichen (z. B. K 7 M P Q).
+     Du findest beides auch später unter ⚙️ → „Gerät koppeln“.
+
+ Am Gerät für die Gäste (Bestellgerät) – eine der drei Möglichkeiten:
+  a) Mit der normalen Kamera-App den QR-Code scannen und den Link öffnen.
+     Die App öffnet sich direkt gekoppelt.
+     (Ist die App installiert, fragt Android evtl., womit der Link geöffnet werden soll →
+     „Pizzaabend“ wählen.)
+  b) App öffnen → „Zwei Geräte“ → „Bestellgerät“ → „📷 QR-Code scannen“.
+  c) App öffnen → „Zwei Geräte“ → „Bestellgerät“ → Code eintippen → „Verbinden“.
+
+ Oben rechts siehst du den Status: 🟢 verbunden · 🟡 verbinde/warte · 🔴 getrennt.
+ Die Kopplung bleibt gespeichert: Nach einem Neustart verbinden sich beide Geräte von selbst.
+
+ Gut zu wissen:
+  - Die Küche schickt die heutigen Zutaten ans Bestellgerät. Hakst du eine Zutat in der
+    Küche ab („ist aus“), verschwindet sie sofort beim Bestellgerät.
+  - Jede Bestellung erscheint sofort in der Warteschlange (mit Klingel 🔔).
+  - Der Gast sieht „Danke“ erst, wenn die Küche die Bestellung bestätigt hat.
+  - Ist die Verbindung weg, wird die Bestellung am Bestellgerät gespeichert und automatisch
+    nachgeschickt, sobald die Verbindung wieder steht (⏳ zeigt, wie viele warten).
+    Nichts geht verloren, nichts kommt doppelt an.
+  - Die App am Backgerät sollte offen bleiben (der Bildschirm bleibt im Back-Modus an).
+    Wurde ein Gerät gesperrt, verbindet es sich beim Entsperren automatisch neu.
+  - Klappt es gar nicht: ⚙️ → „🔄 Neu verbinden“ an beiden Geräten.
+
+
+4. UPDATES EINSPIELEN
+--------------------
+ 1. Geänderte Dateien im Ordner  Dokumente\Claude\pizzaabend  bereitlegen.
+ 2. In der Datei  sw.js  die Versionsnummer in der Zeile
+       const CACHE = 'pizzaabend-v1.0.1';
+    erhöhen, z. B. von 'pizzaabend-v1.0.1' auf 'pizzaabend-v1.0.2'.
+    OHNE diese Änderung bekommen installierte Geräte das Update nicht!
+ 3. Auf GitHub im Repository „pizzaabend“ → „Add file“ → „Upload files“ →
+    die geänderten Dateien (immer auch sw.js) hineinziehen → „Commit changes“.
+    Gleichnamige Dateien werden dabei ersetzt. Dateien in Unterordnern (icons, lib)
+    zusammen mit ihrem Ordner hochziehen.
+ 4. 1–3 Minuten warten. Beim nächsten Öffnen der App lädt sie die neue Version im
+    Hintergrund und zeigt „Neue Version da“ → „Jetzt neu laden“.
+ Deine Zutaten, der laufende Abend und alle Einstellungen bleiben bei Updates erhalten.
+
+
+SICHERUNG
+---------
+ ⚙️ → „Sicherung speichern“ lädt eine Datei (pizzaabend-sicherung-DATUM.json) herunter:
+ deine Zutatenliste und – wenn angehakt – die vergangenen Abende.
+ ⚙️ → „Sicherung laden“ liest so eine Datei wieder ein (auch auf einem anderen Gerät).
+ Vorhandene Zutaten werden dabei zusammengeführt, nicht gelöscht.
+
+
+ÜBERRASCHUNGEN
+--------------
+ Die Liste der kleinen Extras (gezeichnete Pizza, Pizzanamen, Holzofen, Klingel …)
+ steht in README.md unter „Kreative Extras zum Entdecken“.
+ Animationen, Töne und Vibration lassen sich unter ⚙️ → „Darstellung & Töne“ abschalten.

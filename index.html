@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Pizzaabend</title>
+  <meta name="description" content="Gäste stellen ihre Pizza zusammen, du backst – mit Warteschlange, Checklisten und Kopplung von zwei Geräten.">
+  <meta name="theme-color" content="#C8361F">
+  <meta name="color-scheme" content="light dark">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="lib/peerjs.min.js" defer></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div class="tablecloth" aria-hidden="true"></div>
+  <header id="top" class="top"></header>
+  <main id="main"><div class="boot">🍕</div></main>
+  <div id="layer"></div>
+  <div id="toasts" aria-live="polite"></div>
+  <noscript><p style="padding:2rem;font:1.2rem sans-serif">Pizzaabend braucht JavaScript. Bitte in Chrome öffnen.</p></noscript>
+</body>
+</html>
