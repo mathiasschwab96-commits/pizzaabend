@@ -7,7 +7,10 @@
 //
 // Versionsgeschichte:
 //   1 (App 1.0) – erste Version
-export const SCHEMA = 1;
+//   2 (App 1.1) – Zutat: Platz beim Belegen (pos = vor dem Backen, posCold = nach dem Backen; null = Vorschlag
+//                 der App), Bestellung: Zustand „oven“ mit ovenAt, Einstellungen: Schalter für Backen und
+//                 Bestellen, Zutatenliste ans Bestellgerät mit opts, Sicherung enthält die Einstellungen
+export const SCHEMA = 2;
 
 const DB_NAME = 'pizzaabend';
 const DB_VERSION = 1; // Aufbau der IndexedDB (Speicherbereiche) – unabhängig von SCHEMA
@@ -57,6 +60,7 @@ export const uid = () => (crypto.randomUUID ? crypto.randomUUID()
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
 const str = (v, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 const num = (v, d = 0) => (Number.isFinite(+v) && v !== null && v !== '' ? +v : d);
+const numOrNull = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const sch = (o) => Math.max(SCHEMA, num(o.schema, 0)); // höhere Kennung aus neueren Versionen nie herabsetzen
 
 // ---------- Normalisieren (= Migration auf den aktuellen Stand) ----------
@@ -78,6 +82,8 @@ export function normIngredient(raw) {
     uses: Math.max(0, Math.round(num(o.uses))),
     lastUsed: num(o.lastUsed),
     created: num(o.created, Date.now()),
+    pos: numOrNull(o.pos), // Platz beim Belegen; null = noch nicht selbst sortiert (Vorschlag nach Namen)
+    posCold: numOrNull(o.posCold), // dasselbe für „nach dem Backen“
   };
 }
 
@@ -103,8 +109,9 @@ export function normOrder(raw) {
     note: str(o.note, 300),
     pizzaName: str(o.pizzaName, 80),
     createdAt: num(o.createdAt, Date.now()),
-    status: o.status === 'done' ? 'done' : 'queued',
+    status: ['done', 'oven'].includes(o.status) ? o.status : 'queued', // queued → (oven →) done
     checked,
+    ovenAt: o.status === 'oven' ? num(o.ovenAt, 0) || Date.now() : o.status === 'done' ? num(o.ovenAt, 0) || null : null,
     doneAt: o.status === 'done' ? num(o.doneAt, Date.now()) : null,
     seq: Math.max(0, Math.round(num(o.seq))),
   };
@@ -146,6 +153,14 @@ export function normSettings(raw) {
     sound: o.sound !== false,
     vibrate: o.vibrate !== false,
     theme: ['auto', 'light', 'dark'].includes(o.theme) ? o.theme : 'auto',
+    // Backen
+    duo: o.duo !== false, // zu zweit backen: „Im Ofen“ und „Jetzt belegen“ gleichzeitig
+    topOrder: o.topOrder !== false, // Zutaten in Belag-Reihenfolge
+    awake: o.awake !== false, // Bildschirm anlassen
+    // Bestellen
+    selTop: o.selTop !== false, // gewählte Zutaten oben sammeln
+    noteStep: o.noteStep !== false, // Schritt „Wunsch“
+    guestLock: o.guestLock === true, // Rechenaufgabe vor ⚙️
   };
 }
 
@@ -164,11 +179,13 @@ export function normDevice(raw) {
 // Bestellgerät: Zutatenliste vom Backgerät
 export function normRemote(raw) {
   const o = obj(raw) || {};
+  const opts = obj(o.opts); // Schalter vom Backgerät; null = Backgerät hat noch eine ältere Version
   return {
     ...o,
     schema: sch(o),
     dayId: str(o.dayId, 80),
     list: (Array.isArray(o.list) ? o.list : []).map(normIngredient).filter(Boolean),
+    opts: opts ? { ...opts, selTop: opts.selTop !== false, topOrder: opts.topOrder !== false, noteStep: opts.noteStep !== false, guestLock: opts.guestLock === true } : null,
     at: num(o.at),
   };
 }
@@ -227,6 +244,7 @@ export async function exportBackup(withHistory) {
     schema: SCHEMA,
     exportedAt: new Date().toISOString(),
     ingredients: (await getAll('ingredients')).map(normIngredient).filter(Boolean),
+    settings: normSettings(await kvGet('settings')),
   };
   if (withHistory) data.history = (await getAll('history')).map(normHistory).filter(Boolean);
   return data;
@@ -245,7 +263,8 @@ export async function importBackup(data) {
     if (!i) continue;
     const ex = byId.get(i.id) || byName.get(i.name.toLowerCase());
     const merged = ex
-      ? { ...ex, ...i, id: ex.id, avail: ex.avail, uses: Math.max(ex.uses, i.uses), lastUsed: Math.max(ex.lastUsed, i.lastUsed) }
+      ? { ...ex, ...i, id: ex.id, avail: ex.avail, uses: Math.max(ex.uses, i.uses), lastUsed: Math.max(ex.lastUsed, i.lastUsed),
+        schema: Math.max(ex.schema, i.schema), pos: i.pos ?? ex.pos, posCold: i.posCold ?? ex.posCold } // ältere Dateien kennen den Platz nicht
       : i;
     await put('ingredients', merged);
     ing++;
@@ -256,5 +275,7 @@ export async function importBackup(data) {
     await put('history', h);
     hist++;
   }
+  // Einstellungen gibt es in Sicherungen erst ab Datenversion 2 – sonst bleiben die vorhandenen
+  if (obj(data.settings)) await kvSet('settings', normSettings({ ...(obj(await kvGet('settings')) || {}), ...data.settings }));
   return { ing, hist, newer: num(data.schema) > SCHEMA };
 }

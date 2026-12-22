@@ -1,10 +1,15 @@
 // Pizzaabend – Phase 3: Backen (Warteschlange, aktuelle Pizza mit Checklisten, Erledigt, Abschluss)
-import { S, on, emit, queued, doneList, current, markDone, undoLastDone, restore, reorderQueue, shuffleQueue, toggleCheck, stats, newDay, isBakeDevice } from './store.js';
+//
+// „Zu zweit backen“ (S.settings.duo): Eine Pizza wird belegt („Jetzt belegen“) und wandert dann nach
+// „Im Ofen“, wo ihre kalten Zutaten stehen bleiben, während schon die nächste belegt wird.
+// Ausgeschaltet: eine Karte mit allem und ein Knopf „Fertig gebacken“.
+import { S, on, emit, queued, ovenList, doneList, current, markOven, markDone, undoLastStep, restore, reorderQueue, shuffleQueue, toggleCheck, sortItems, stats, newDay, isBakeDevice } from './store.js';
 import { h, toast, sheet, confirmBox } from './ui.js';
 import { createPizza } from './pizza.js';
 import { sfx, buzz, burstFrom, flyTo, pulse, keepAwake, motionOK } from './fx.js';
 import { editOrderSheet } from './order.js';
 import { pairCard } from './pair.js';
+import { enableDrag } from './drag.js';
 
 let root = null;
 let el = {}; // Teilbereiche
@@ -21,7 +26,7 @@ export const bakeView = {
     shownId = null;
     build();
     update({});
-    keepAwake(true);
+    keepAwake(S.settings.awake);
   },
   unmount() {
     keepAwake(false);
@@ -40,9 +45,18 @@ on('orders', (d) => {
   update(d || {});
 });
 on('conn', () => { if (root) renderEmpty(); });
+// Schalter oder Belag-Reihenfolge geändert → alles neu zeichnen
+on('settings', () => { if (root) { keepAwake(S.settings.awake); redraw(); } });
+on('ings', () => { if (root) redraw(); });
+function redraw() {
+  if (dragging) pending = { ...(pending || {}), force: true };
+  else update({ force: true });
+}
+const itemNames = (o) => sortItems(o.items).map((i) => i.name).join(', ') || 'nur Teig';
 
 function build() {
   el.progress = h('div.progress');
+  el.oven = h('section.oven-zone', { hidden: true, 'aria-label': 'Im Ofen' });
   el.current = h('div.current-wrap');
   el.actions = h('div.bake-actions');
   el.next = h('div.next-preview');
@@ -52,7 +66,17 @@ function build() {
   el.queue = h('ol.queue', { 'aria-label': 'Warteschlange' });
   el.doneToggle = h('button.done-toggle', { onclick: () => { doneOpen = !doneOpen; renderDone(); } });
   el.done = h('ul.done-list');
-  enableDrag(el.queue);
+  enableDrag(el.queue, {
+    onStart: () => { dragging = true; },
+    onEnd: (ids) => {
+      dragging = false;
+      const d = pending;
+      pending = null;
+      const before = queued().map((o) => o.id);
+      if (ids.join() !== before.filter((id) => ids.includes(id)).join()) reorderQueue(ids);
+      if (d) update(d);
+    },
+  });
 
   const footer = h('div.bake-footer',
     S.device.mode === 'single' ? h('button.btn.ghost', { onclick: () => emit('nav', 'order') }, '🧾 Weitere Bestellung aufnehmen') : null,
@@ -61,7 +85,7 @@ function build() {
   root.append(
     el.progress,
     h('div.bake-grid',
-      h('div.bake-main', el.empty, el.current, el.actions, el.next),
+      h('div.bake-main', el.oven, el.empty, el.current, el.actions, el.next),
       h('div.bake-side' + (queueOpen ? '.open' : ''),
         el.queueToggle,
         h('div.queue-box',
@@ -80,7 +104,10 @@ function setQueueOpen(v) {
 
 function update(d) {
   const cur = current();
-  if ((cur?.id || null) !== shownId || d.changed === shownId || d.restored) renderCurrent(!!shownId);
+  if (d.force) renderCurrent(false);
+  else if ((cur?.id || null) !== shownId || d.changed === shownId || d.restored) renderCurrent(!!shownId);
+  else renderActions(); // „Zurück“ kann möglich geworden sein
+  renderOven(d.oven);
   renderQueue(d.added && d.remote ? d.added : null);
   renderDone();
   renderProgress();
@@ -99,46 +126,89 @@ function update(d) {
 function renderProgress() {
   const all = S.day.orders.length;
   const done = doneList().length;
+  const oven = ovenList().length;
   const cur = current();
   el.progress.replaceChildren(
     h('div.progress-text', all
-      ? (cur ? h('span', h('strong', { text: `Pizza ${done + 1}` }), ` von ${all}`) : h('strong', { text: `Alle ${all} Pizzen gebacken 🎉` }))
+      ? (cur ? h('span', h('strong', { text: `Pizza ${done + oven + 1}` }), ` von ${all}`)
+        : oven ? h('strong', { text: oven === 1 ? 'Alles belegt – noch 1 Pizza im Ofen' : `Alles belegt – noch ${oven} Pizzen im Ofen` })
+          : h('strong', { text: `Alle ${all} Pizzen gebacken 🎉` }))
       : h('span', { text: 'Noch keine Bestellungen' })),
-    all ? h('div.progress-dots', { 'aria-hidden': 'true' }, S.day.orders.map((o) => h('span', { class: o.status === 'done' ? 'd' : o === cur ? 'c' : '' }))) : '');
+    all ? h('div.progress-dots', { 'aria-hidden': 'true' }, S.day.orders.map((o) => h('span', { class: o.status === 'done' ? 'd' : o.status === 'oven' ? 'o' : o === cur ? 'c' : '' }))) : '');
+}
+
+// Zutat zum Abhaken
+function checkRow(o, it, onChange) {
+  const row = h('button.check-row', {
+    class: o.checked[it.id] ? 'checked' : '',
+    'aria-pressed': String(!!o.checked[it.id]),
+    onclick: () => {
+      const v = toggleCheck(o.id, it.id);
+      row.classList.toggle('checked', v);
+      row.setAttribute('aria-pressed', String(v));
+      sfx(v ? 'pop' : 'unpop');
+      if (v) buzz(12);
+      onChange?.(v);
+    },
+  }, h('span.box', { 'aria-hidden': 'true' }), h('span.ico', { 'aria-hidden': 'true', text: it.icon || '•' }), h('span.label', { text: it.name }));
+  return row;
+}
+
+// ---------- Im Ofen (zu zweit backen) ----------
+function renderOven(freshId) {
+  // Auch bei ausgeschaltetem „zu zweit backen“ bleiben Pizzen sichtbar, die noch im Ofen sind
+  const list = ovenList();
+  el.oven.hidden = !list.length;
+  el.oven.replaceChildren(...(list.length ? [h('h3.zone-title', { text: list.length > 1 ? `🔥 Im Ofen (${list.length})` : '🔥 Im Ofen' }), ...list.map((o) => ovenCard(o, o.id === freshId))] : []));
+}
+function ovenCard(o, fresh) {
+  const cold = sortItems(o.items).filter((i) => i.cold);
+  const ready = () => cold.length > 0 && cold.every((i) => o.checked[i.id]);
+  const btn = h('button.btn.primary.oven-done', { class: ready() ? 'ready' : '', 'aria-label': `Pizza von ${o.guest} ist fertig`, onclick: (e) => finishOven(o, e.currentTarget) }, '✅ Fertig');
+  return h('article.oven-card' + (fresh && motionOK() ? '.pop-in' : ''), { dataset: { id: o.id } },
+    h('div.oven-head',
+      h('div.oven-title', h('strong.oven-guest', { text: o.guest }), h('span.cur-seq', { text: `#${o.seq}` })),
+      h('button.icon-btn', { 'aria-label': `Bestellung von ${o.guest} bearbeiten`, text: '✏️', onclick: () => editOrderSheet(o) }),
+      btn),
+    o.note ? h('p.note-inline', { text: '📝 ' + o.note }) : null,
+    cold.length
+      ? h('div.oven-cold', h('span.oven-cold-title', { text: '❄️ Danach drauf:' }),
+        cold.map((it) => checkRow(o, it, (v) => { btn.classList.toggle('ready', ready()); if (v && ready()) pulse(btn, 'glow'); })))
+      : h('p.oven-plain', { text: 'Nichts mehr drauf – direkt servieren' }));
 }
 
 // ---------- Aktuelle Pizza ----------
-function renderCurrent(animate) {
+let finishBtn = null;
+function renderActions() {
   const o = current();
-  shownId = o?.id || null;
-  el.current.replaceChildren();
-  el.actions.replaceChildren();
-  const hasDone = doneList().length > 0;
+  const hasBack = doneList().length + ovenList().length > 0;
   if (!o) {
-    if (hasDone) el.actions.append(h('button.btn.ghost', { onclick: back }, '◀ Zurück'));
+    finishBtn = null;
+    el.actions.replaceChildren(...(hasBack ? [h('button.btn.ghost', { onclick: back }, '◀ Zurück')] : []));
     return;
   }
+  const hot = o.items.filter((i) => !i.cold);
+  finishBtn = h('button.btn.primary.grow.finish-btn', { onclick: finish }, S.settings.duo ? '🔥 Ab in den Ofen' : '✅ Fertig gebacken');
+  if (hot.length && hot.every((i) => o.checked[i.id])) finishBtn.classList.add('ready');
+  el.actions.replaceChildren(h('button.btn.ghost', { disabled: !hasBack, onclick: back, 'aria-label': 'Letzten Schritt zurücknehmen' }, '◀ Zurück'), finishBtn);
+}
+
+function renderCurrent(animate) {
+  const o = current();
+  const duo = S.settings.duo;
+  shownId = o?.id || null;
+  el.current.replaceChildren();
+  renderActions();
+  if (!o) return;
   const p = createPizza({ label: o.pizzaName || 'Pizza' });
   p.set(o.items, false);
-  const hot = o.items.filter((i) => !i.cold);
-  const cold = o.items.filter((i) => i.cold);
-  const finishBtn = h('button.btn.primary.grow.finish-btn', { onclick: finish }, '✅ Fertig gebacken');
-  const checkRow = (it) => {
-    const row = h('button.check-row', {
-      class: o.checked[it.id] ? 'checked' : '',
-      'aria-pressed': String(!!o.checked[it.id]),
-      onclick: () => {
-        const v = toggleCheck(o.id, it.id);
-        row.classList.toggle('checked', v);
-        row.setAttribute('aria-pressed', String(v));
-        sfx(v ? 'pop' : 'unpop');
-        if (v) buzz(12);
-        const allHot = hot.every((i) => o.checked[i.id]);
-        finishBtn.classList.toggle('ready', allHot);
-        if (v && allHot && it.cold !== true) { toast('Ab in den Ofen! 🔥', { ms: 1800 }); pulse(finishBtn, 'glow'); }
-      },
-    }, h('span.box', { 'aria-hidden': 'true' }), h('span.ico', { 'aria-hidden': 'true', text: it.icon || '•' }), h('span.label', { text: it.name }));
-    return row;
+  const items = sortItems(o.items);
+  const hot = items.filter((i) => !i.cold);
+  const cold = items.filter((i) => i.cold);
+  const onHot = (v) => {
+    const all = hot.every((i) => o.checked[i.id]);
+    finishBtn?.classList.toggle('ready', all);
+    if (v && all) { if (!duo) toast('Ab in den Ofen! 🔥', { ms: 1800 }); pulse(finishBtn, 'glow'); }
   };
   const card = h('article.current-card' + (animate && motionOK() ? '.enter' : ''),
     h('header.cur-head',
@@ -151,30 +221,38 @@ function renderCurrent(animate) {
     o.note ? h('p.note.big-note', { text: '📝 ' + o.note }) : null,
     h('div.check-cols',
       h('section.check-block.hot',
-        h('h3', { text: '🔥 In den Ofen' }),
-        hot.length ? hot.map(checkRow) : h('p.muted', { text: 'Nur Teig – nichts zu belegen.' })),
-      cold.length ? h('section.check-block.cold',
+        duo ? null : h('h3', { text: '🔥 In den Ofen' }),
+        hot.length ? hot.map((it) => checkRow(o, it, onHot)) : h('p.muted', { text: 'Nur Teig – nichts zu belegen.' }),
+        duo && cold.length ? h('p.cold-later', { text: cold.length === 1 ? '❄️ 1 Zutat kommt nach dem Backen' : `❄️ ${cold.length} Zutaten kommen nach dem Backen` }) : null),
+      cold.length && !duo ? h('section.check-block.cold',
         h('h3', { text: '❄️ Nach dem Backen' }),
         h('p.small', { text: 'erst drauf, wenn die Pizza aus dem Ofen kommt' }),
-        cold.map(checkRow)) : null));
-  if (hot.length && hot.every((i) => o.checked[i.id])) finishBtn.classList.add('ready');
+        cold.map((it) => checkRow(o, it))) : null));
+  if (duo) el.current.append(h('h3.zone-title', { text: '👩‍🍳 Jetzt belegen' }));
   el.current.append(card);
-  el.actions.append(h('button.btn.ghost', { disabled: !hasDone, onclick: back, 'aria-label': 'Letzte Pizza zurückholen' }, '◀ Zurück'), finishBtn);
 }
 
-// Schutz vor Doppeltipp (bemehlte Finger): „Fertig“/„Zurück“ wirken höchstens alle 0,8 s
-let lastTap = 0;
-function tapLocked() {
+// Schutz vor Doppeltipp (bemehlte Finger): derselbe Knopf wirkt höchstens alle 0,8 s.
+// Getrennt je Knopf, damit sich zwei Personen am selben Gerät nicht gegenseitig blockieren.
+const lastTap = {};
+function tapLocked(name) {
   const now = Date.now();
-  if (now - lastTap < 800) return true;
-  lastTap = now;
+  if (now - (lastTap[name] || 0) < 800) return true;
+  lastTap[name] = now;
   return false;
 }
 
 function finish(e) {
   const o = current();
-  if (!o || tapLocked()) return;
+  if (!o || tapLocked('finish')) return;
   const svg = el.current.querySelector('.cur-pizza svg');
+  if (S.settings.duo) {
+    sfx('pop');
+    buzz(35);
+    flyTo(svg, el.oven.hidden ? el.progress : el.oven);
+    markOven(o.id);
+    return;
+  }
   const target = el.doneToggle.offsetParent ? el.doneToggle : el.progress;
   sfx('done');
   buzz(35);
@@ -183,19 +261,28 @@ function finish(e) {
   markDone(o.id);
 }
 
+// Pizza aus dem Ofen, kalte Zutaten drauf → erledigt
+function finishOven(o, btn) {
+  if (tapLocked('oven')) return;
+  sfx('done');
+  buzz(35);
+  burstFrom(btn);
+  markDone(o.id);
+  pulse(el.doneToggle, 'pop-in');
+}
+
+// Letzten Schritt zurücknehmen („Fertig“ oder „Ab in den Ofen“)
 function back() {
-  const d = doneList();
-  if (!d.length || tapLocked()) return;
-  const o = d[d.length - 1];
-  undoLastDone();
-  toast(`↩ ${o.guest} ist wieder dran`);
+  if (tapLocked('back')) return;
+  const r = undoLastStep();
+  if (r) toast(r.to === 'oven' ? `↩ ${r.o.guest} ist wieder im Ofen` : `↩ ${r.o.guest} ist wieder dran`);
 }
 
 function renderNext() {
   const q = queued();
   const n = q[1];
   el.next.replaceChildren(n
-    ? h('p', h('span.muted', { text: 'Als Nächstes: ' }), h('strong', { text: n.guest }), ' – ' + (n.items.map((i) => i.name).join(', ') || 'nur Teig') + (n.note ? ' · 📝' : ''))
+    ? h('p', h('span.muted', { text: 'Als Nächstes: ' }), h('strong', { text: n.guest }), ' – ' + itemNames(n) + (n.note ? ' · 📝' : ''))
     : (q.length === 1 ? h('p.muted', { text: 'Das ist die letzte Pizza in der Warteschlange.' }) : ''));
 }
 
@@ -205,6 +292,10 @@ function renderEmpty() {
   const cur = current();
   el.empty.replaceChildren();
   if (cur) return;
+  if (ovenList().length) {
+    el.empty.append(h('p.all-topped', { text: '👍 Alles belegt. Neue Bestellungen erscheinen hier automatisch.' }));
+    return;
+  }
   if (!all) {
     el.empty.append(h('div.empty',
       h('div.big-emoji', { text: '🍕' }),
@@ -229,11 +320,11 @@ function renderQueue(freshId) {
   el.queue.replaceChildren(...q.map((o, i) => h('li.q-item', { class: (i === 0 ? 'now ' : '') + (o.id === freshId ? 'fresh' : ''), dataset: { id: o.id } },
     h('span.handle', { 'aria-label': 'Ziehen zum Verschieben', title: 'Ziehen', text: '☰' }),
     h('div.q-main',
-      h('div.q-top', h('strong.q-guest', { text: o.guest }), i === 0 ? h('span.badge.now-badge', { text: '🔥 jetzt' }) : h('span.q-num', { text: `#${o.seq}` })),
-      h('small.q-items', { text: o.items.map((x) => x.name).join(', ') || 'nur Teig' }),
+      h('div.q-top', h('strong.q-guest', { text: o.guest }), i === 0 ? h('span.badge.now-badge', { text: S.settings.duo ? '👩‍🍳 jetzt' : '🔥 jetzt' }) : h('span.q-num', { text: `#${o.seq}` })),
+      h('small.q-items', { text: itemNames(o) }),
       o.note ? h('small.note-inline', { text: '📝 ' + o.note }) : null),
     h('button.icon-btn.q-edit', { 'aria-label': `Bestellung von ${o.guest} bearbeiten`, text: '✏️', onclick: () => editOrderSheet(o) }))));
-  if (!q.length) el.queue.append(h('li.q-empty.muted', { text: 'Leer – alles gebacken.' }));
+  if (!q.length) el.queue.append(h('li.q-empty.muted', { text: ovenList().length ? 'Leer – alles belegt.' : 'Leer – alles gebacken.' }));
 }
 
 function renderDone() {
@@ -242,7 +333,7 @@ function renderDone() {
   el.doneToggle.setAttribute('aria-expanded', String(doneOpen));
   el.done.hidden = !doneOpen;
   el.done.replaceChildren(...[...d].reverse().map((o) => h('li.done-item',
-    h('div.q-main', h('strong', { text: o.guest }), h('small.q-items', { text: o.items.map((x) => x.name).join(', ') || 'nur Teig' })),
+    h('div.q-main', h('strong', { text: o.guest }), h('small.q-items', { text: itemNames(o) })),
     h('button.btn.small.ghost', { onclick: () => { restore(o.id); toast(`↩ ${o.guest} ist wieder dran`); } }, '↩ Zurückholen'))));
 }
 
@@ -267,71 +358,6 @@ function dice() {
         { duration: 380 + Math.random() * 120, easing: 'cubic-bezier(.3,1.3,.5,1)' });
     }
   }, motionOK() ? 220 : 0);
-}
-
-// ---------- Drag & Drop (Pointer Events, auch mit Touch) ----------
-function enableDrag(list) {
-  list.addEventListener('pointerdown', (e) => {
-    const handle = e.target.closest('.handle');
-    if (!handle || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    const item = handle.closest('.q-item');
-    if (!item) return;
-    e.preventDefault();
-    try { handle.setPointerCapture(e.pointerId); } catch { /* egal */ }
-    dragging = true;
-    const scroller = list.closest('.bake-side')?.scrollHeight > list.closest('.bake-side')?.clientHeight
-      && getComputedStyle(list.closest('.bake-side')).overflowY !== 'visible' ? list.closest('.bake-side') : document.scrollingElement;
-    const startY = e.clientY;
-    const startTop = item.offsetTop;
-    const startScroll = scroller.scrollTop;
-    let y = e.clientY;
-    let raf = 0;
-    item.classList.add('dragging');
-    buzz(15);
-    const place = () => {
-      // Nachbarn verschieben (nicht das gezogene Element – sonst geht der Finger-Kontakt verloren)
-      for (let guard = 0; guard < 50; guard++) {
-        const prev = item.previousElementSibling;
-        const next = item.nextElementSibling;
-        if (prev?.classList.contains('q-item') && y < prev.getBoundingClientRect().top + prev.offsetHeight / 2) {
-          list.insertBefore(prev, item.nextSibling);
-        } else if (next?.classList.contains('q-item') && y > next.getBoundingClientRect().top + next.offsetHeight / 2) {
-          list.insertBefore(next, item);
-        } else break;
-        sfx('tick');
-      }
-      item.style.transform = `translateY(${y - startY + (scroller.scrollTop - startScroll) - (item.offsetTop - startTop)}px)`;
-    };
-    const loop = () => {
-      // am Rand automatisch scrollen
-      const view = scroller === document.scrollingElement ? { top: 0, bottom: innerHeight } : scroller.getBoundingClientRect();
-      if (y < view.top + 70) scroller.scrollTop -= 10;
-      else if (y > view.bottom - 70) scroller.scrollTop += 10;
-      place();
-      raf = requestAnimationFrame(loop);
-    };
-    const move = (ev) => { if (ev.pointerId === e.pointerId) y = ev.clientY; };
-    const up = (ev) => {
-      if (ev && ev.pointerId !== e.pointerId) return;
-      cancelAnimationFrame(raf);
-      if (ev) { y = ev.clientY; place(); }
-      removeEventListener('pointermove', move);
-      removeEventListener('pointerup', up);
-      removeEventListener('pointercancel', up);
-      item.classList.remove('dragging');
-      item.style.transform = '';
-      dragging = false;
-      const ids = [...list.querySelectorAll('.q-item')].map((li) => li.dataset.id);
-      const before = queued().map((o) => o.id);
-      if (ids.join() !== before.join()) reorderQueue(ids);
-      else if (pending) update(pending);
-      pending = null;
-    };
-    addEventListener('pointermove', move);
-    addEventListener('pointerup', up);
-    addEventListener('pointercancel', up);
-    raf = requestAnimationFrame(loop);
-  });
 }
 
 // ---------- Abschluss des Abends ----------
@@ -369,8 +395,9 @@ export function statsSheet() {
       h('button.btn.ghost', { onclick: () => sh.close() }, 'Schließen'),
       h('button.btn.primary', {
         onclick: async () => {
+          const open = queued().length + ovenList().length;
           const ok = await confirmBox('Neuen Backtag starten?', {
-            ok: 'Neuer Backtag', detail: 'Die Bestellungen von heute werden als vergangener Abend abgelegt. Deine Zutaten bleiben und die Beliebtheit wird aktualisiert.',
+            ok: 'Neuer Backtag', detail: (open ? `Achtung: ${open === 1 ? '1 Pizza ist' : `${open} Pizzen sind`} noch nicht fertig! ` : '') + 'Die Bestellungen von heute werden als vergangener Abend abgelegt. Deine Zutaten bleiben und die Beliebtheit wird aktualisiert.',
           });
           if (!ok) return;
           await newDay();

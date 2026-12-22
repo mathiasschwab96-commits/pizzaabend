@@ -31,7 +31,8 @@ Lässt sich eine neue Angabe nicht sicher ableiten, wird nichts geraten oder sti
 
 ## Bedienung (Grundprinzip)
 - Gäste bedienen die App zum ersten Mal: jeder Bildschirm eine Aufgabe, ein klarer Hauptknopf, Touch-Flächen ≥ 48 px,
-  keine versteckten Gesten, kein Long-Press, keine Menüs für Gäste. Drag & Drop nur im Back-Modus.
+  keine versteckten Gesten, kein Long-Press, keine Menüs für Gäste. Drag & Drop nur im Back-Modus und in der Liste
+  „Belag-Reihenfolge“ (⚙️), nie für Gäste (`drag.js`).
 - Admin-Funktionen nur über ⚙️. Kleinigkeiten ohne Bestätigungsdialog, dafür mit „Rückgängig“ (Toast).
 - Android-Zurück: `popstate` in `app.js` → offenes Fenster schließen bzw. `view.back()`; nie die App verlassen.
 - Animationen < ~600 ms, nie blockierend, über `motionOK()` (fx.js) an „Animationen“-Schalter und
@@ -44,10 +45,17 @@ Lässt sich eine neue Angabe nicht sicher ableiten, wird nichts geraten oder sti
 - Ansichten (`setup`, `order`, `bake`, `pair`, `welcome`) haben `mount(main)`, optional `unmount()` und `back()`.
   Navigation über `emit('nav', name)`.
 - Bestellungen enthalten eine Kopie der Zutaten (`items`), damit sie lesbar bleiben, auch wenn Zutaten später
-  geändert/gelöscht werden. Reihenfolge der Warteschlange = Reihenfolge in `S.day.orders` (nicht gebackene).
+  geändert/gelöscht werden. Reihenfolge der Warteschlange = Reihenfolge in `S.day.orders` (Status `queued`).
+- Bestellstatus: `queued` → `oven` (nur mit „Zu zweit backen“, `S.settings.duo`) → `done`. Pizzen im Ofen bleiben auch
+  sichtbar, wenn der Schalter ausgeht. „Zurück“ = `undoLastStep()` (jüngstes `ovenAt`/`doneAt`).
+- Belag-Reihenfolge: `pos`/`posCold` an der Zutat, `null` = Vorschlag nach Namen (`HOT_ORDER`/`COLD_ORDER` in `store.js`).
+  Sortiert wird erst beim Anzeigen (`sortItems`), nie in der Bestellung selbst.
+- Schalter immer über `opt('…')` lesen, wenn sie auch am Bestellgerät gelten; sie kommen dort als `opts` mit der
+  Zutatenliste. Fehlen sie (ältere Küche), gilt das alte Verhalten (`OLD_OPTS`). Nach Änderung `emit('settings')`.
+- Andere Apps liegen unter derselben Adresse: im Service Worker nur Speicher mit eigenem Präfix löschen.
 - Halbfertige Gästebestellung (Entwurf) liegt bewusst nur in `sessionStorage` (`pizzaabend-entwurf`, 15 Min.) –
   flüchtiger Zustand, kein Teil von Datenversion/Sicherung.
-- Fehlbedienungsschutz: „Fertig gebacken“/„Zurück“ im Back-Modus mit Tipp-Sperre (`tapLocked`, 0,8 s);
+- Fehlbedienungsschutz: „Fertig gebacken“/„Zurück“ im Back-Modus mit Tipp-Sperre je Knopf (`tapLocked`, 0,8 s);
   Würfeln und „Alle/Keine“ mit Rückgängig. Das Backgerät quittiert Bestellungen erst nach dem Speichern.
 - `lib/peerjs.min.js` ist PeerJS 1.5.4 (MIT). Beim Aktualisieren lokal ersetzen, nicht per CDN einbinden.
 - Textdateien unter Windows nie mit `Get-Content`/`Set-Content` ohne `-Encoding UTF8` umschreiben (Umlaute!).

@@ -1,8 +1,9 @@
 // Pizzaabend – Phase 2: Gäste stellen ihre Pizza zusammen (Name → Belag → Wunsch → Check → Fertig)
-import { S, on, emit, menuIngs, isOrderDevice, addOrder, logOrder, newOrder, updateOrder, deleteOrder, reinsertOrder, queued, doneList, findOrder } from './store.js';
+import { S, on, emit, menuIngs, sortItems, opt, isOrderDevice, addOrder, logOrder, newOrder, updateOrder, deleteOrder, reinsertOrder, queued, ovenList, doneList, findOrder } from './store.js';
 import { h, toast, sheet } from './ui.js';
 import { createPizza, pizzaName, namePool } from './pizza.js';
-import { sfx, buzz, burstFrom, flyTo, pulse } from './fx.js';
+import { sfx, buzz, burstFrom, flyTo, pulse, motionOK } from './fx.js';
+import { scrollParent } from './drag.js';
 import * as sync from './sync.js';
 
 const STEPS = ['Name', 'Belag', 'Wunsch', 'Check'];
@@ -51,7 +52,7 @@ export const orderView = {
   back() {
     if (!st) return false;
     if (st.step >= 5) { goStep(0); return true; }
-    if (st.step > 0) { goStep(st.step - 1); return true; }
+    if (st.step > 0) { goStep(st.step === 4 && !opt('noteStep') ? 2 : st.step - 1); return true; }
     return false;
   },
 };
@@ -59,6 +60,7 @@ export const orderView = {
 // Zutaten vom Backgerät oder aus der Küche geändert
 on('remote', refreshMenu);
 on('ings', refreshMenu);
+on('settings', refreshMenu);
 on('orders', () => { if (root && st?.step === 0) draw(); });
 on('log', () => { if (root && st?.step === 0) draw(); });
 on('conn', () => { if (root && st?.step === 0) draw(); });
@@ -106,7 +108,7 @@ function updateName(force = false) {
 }
 
 function goStep(n) {
-  st.step = n;
+  st.step = n === 3 && !opt('noteStep') ? 4 : n; // Schritt „Wunsch“ lässt sich unter ⚙️ abschalten
   draw();
   root?.scrollTo?.(0, 0);
   window.scrollTo(0, 0);
@@ -126,13 +128,13 @@ function draw() {
 }
 
 function stepDots() {
-  return h('ol.steps', { 'aria-label': 'Fortschritt' }, STEPS.map((label, i) => {
-    const n = i + 1;
+  const steps = STEPS.map((label, i) => [label, i + 1]).filter(([, n]) => n !== 3 || st.step === 3 || opt('noteStep'));
+  return h('ol.steps', { 'aria-label': 'Fortschritt' }, steps.map(([label, n], i) => {
     const state = n < st.step ? 'done' : n === st.step ? 'now' : '';
     const canJump = n < st.step && (n !== 2 || st.d.guest);
     return h('li', { class: state },
       h('button.step-dot', { disabled: !canJump, 'aria-current': n === st.step ? 'step' : null, onclick: () => goStep(n) },
-        h('span.dot', { text: n < st.step ? '✓' : String(n) }), h('span.lbl', { text: label })));
+        h('span.dot', { text: n < st.step ? '✓' : String(i + 1) }), h('span.lbl', { text: label })));
   }));
 }
 
@@ -194,20 +196,75 @@ function tile(i, on, toggle) {
   const b = h('button.tile', {
     'aria-pressed': String(on),
     class: (on ? 'on ' : '') + (i.cold ? 'cold' : ''),
-    onclick: () => toggle(b),
+    onclick: (e) => toggle(b, e),
   },
   h('span.tile-check', { 'aria-hidden': 'true', text: '✓' }),
   h('span.tile-ico', { 'aria-hidden': 'true', text: i.icon || '🍽️' }),
   h('span.tile-name', { text: i.name }),
+  i.cat === 'meat' ? h('span.tile-meat', { title: 'Fleisch & Fisch', text: '🥩' }) : null,
   i.cold ? h('span.tile-cold', { text: '❄️ nach dem Backen' }) : null);
   return b;
 }
 
+const GROUPS = [
+  ['veg', 'Vegetarisch', '🌱'],
+  ['meat', 'Fleisch & Fisch', '🥩'],
+];
+
 export function tileGroups(list, isOn, onToggle) {
-  const groups = [
-    ['veg', 'Vegetarisch', '🌱'],
-    ['meat', 'Fleisch & Fisch', '🥩'],
-  ];
+  return opt('selTop') ? collectedGroups(list, isOn, onToggle) : plainGroups(list, isOn, onToggle);
+}
+
+// Gewählte Zutaten sammeln sich oben („Schon drauf“), abgewählte wandern zurück in ihre Gruppe
+function collectedGroups(list, isOn, onToggle) {
+  const tiles = new Map(list.map((i) => [i.id, tile(i, isOn(i), (b, e) => toggle(i, b, e))]));
+  const secs = [['sel', 'Schon drauf', '✅'], ...GROUPS].map(([cat, title, ico]) => {
+    const grid = h('div.tiles');
+    return { cat, grid, sec: h('section.tile-group.' + cat, h('h3.group-title', h('span', { text: ico }), ' ' + title), grid) };
+  });
+  const wrap = h('div.tile-groups.collect', secs.map((s) => s.sec));
+  const place = () => {
+    for (const { cat, grid, sec } of secs) {
+      const items = cat === 'sel' ? sortItems(list.filter(isOn)) : list.filter((i) => i.cat === cat && !isOn(i));
+      grid.replaceChildren(...items.map((i) => tiles.get(i.id)));
+      sec.hidden = !items.length;
+    }
+  };
+  let last = { t: 0, x: 0, y: 0 };
+  function toggle(i, b, e) {
+    // Nach dem Antippen rückt eine andere Kachel unter den Finger – ein Doppeltipp darf sie nicht mitnehmen
+    if (e.detail && Date.now() - last.t < 450 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 40) return;
+    last = { t: Date.now(), x: e.clientX, y: e.clientY };
+    const from = b.closest('.tile-group');
+    const scroller = scrollParent(wrap);
+    const y = from.getBoundingClientRect().top;
+    const old = new Map([...tiles].map(([id, t]) => [id, t.getBoundingClientRect()]));
+    const now = onToggle(i);
+    b.classList.toggle('on', now);
+    b.setAttribute('aria-pressed', String(now));
+    place();
+    // Die Liste bleibt unter dem Finger stehen, auch wenn oben eine Reihe dazukommt
+    if (!from.hidden) scroller.scrollTop += from.getBoundingClientRect().top - y;
+    if (!e.detail) b.focus({ preventScroll: true });
+    sfx(now ? 'pop' : 'unpop');
+    if (!motionOK()) return;
+    for (const [id, t] of tiles) {
+      const a = old.get(id);
+      const z = t.getBoundingClientRect();
+      const dx = a.left - z.left;
+      const dy = a.top - z.top;
+      if (Math.abs(dx) + Math.abs(dy) < 2) continue;
+      t.style.zIndex = id === i.id ? 3 : '';
+      t.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: id === i.id ? 380 : 220, easing: 'cubic-bezier(.3,.9,.4,1)' })
+        .finished.catch(() => {}).then(() => { t.style.zIndex = ''; });
+    }
+  }
+  place();
+  return wrap;
+}
+
+function plainGroups(list, isOn, onToggle) {
+  const groups = GROUPS;
   return h('div.tile-groups', groups.map(([cat, title, ico]) => {
     const items = list.filter((i) => i.cat === cat);
     if (!items.length) return null;
@@ -251,7 +308,7 @@ function drawToppings(body, bar) {
       countEl),
     h('div.build-main',
       h('h2.q', { text: `Was soll drauf, ${st.d.guest}?` }),
-      h('p.muted.hint', { text: 'Tippe an, was du möchtest. Nochmal tippen = weg.' }),
+      h('p.muted.hint', { text: opt('selTop') ? 'Tippe an, was du möchtest – es wandert nach oben. Nochmal tippen = weg.' : 'Tippe an, was du möchtest. Nochmal tippen = weg.' }),
       hasCold ? h('p.cold-hint', { text: '❄️ = kommt frisch nach dem Backen drauf' }) : null,
       tileGroups(menu, (i) => st.d.sel.has(i.id), (i) => {
         if (st.d.sel.has(i.id)) st.d.sel.delete(i.id); else st.d.sel.add(i.id);
@@ -435,11 +492,14 @@ export function ordersListSheet() {
   const s = sheet('Bestellungen heute', body, { wide: true });
   const render = () => {
     const q = queued();
+    const oven = ovenList();
     const d = doneList();
     body.replaceChildren(h('div',
-      !q.length && !d.length ? h('p.muted', { text: 'Noch keine Bestellungen.' }) : null,
+      !q.length && !oven.length && !d.length ? h('p.muted', { text: 'Noch keine Bestellungen.' }) : null,
       q.length ? h('h3', { text: `Warten (${q.length})` }) : null,
       ...q.map(row),
+      oven.length ? h('h3', { text: `Im Ofen (${oven.length})` }) : null,
+      ...oven.map(row),
       d.length ? h('h3', { text: `Gebacken (${d.length})` }) : null,
       ...d.map(row)));
   };

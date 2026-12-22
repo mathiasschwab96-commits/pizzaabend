@@ -43,6 +43,58 @@ export function sortIngs(list) {
   return [...list].sort((a, b) => (b.uses - a.uses) || (b.lastUsed - a.lastUsed) || a.name.localeCompare(b.name, 'de'));
 }
 
+// ---------- Belag-Reihenfolge ----------
+// Vorschlag nach Namen, solange der Platz nicht selbst sortiert wurde (pos/posCold an der Zutat)
+const key = (name) => name.toLowerCase().replace(/[^a-zäöüß]/g, '');
+const HOT_ORDER = ['Tomatensauce', 'Parmesan', 'Mozzarella', 'Basilikum', 'Gorgonzola', 'Knoblauch', 'Champignons', 'Paprika', 'Rote Zwiebeln',
+  'Mais', 'Ananas', 'Kochschinken', 'Salami', "'Nduja", 'Thunfisch', 'Sardellen', 'Kirschtomaten', 'Schwarze Oliven', 'Peperoncini'].map(key);
+const COLD_ORDER = ['Rucola', 'Prosciutto crudo', 'Burrata', 'Parmesansplitter', 'Basilikum'].map(key);
+const LAST = 1e6; // unbekannte und neue Zutaten: ans Ende ihres Blocks
+function rank(ing, cold) {
+  const own = cold ? ing.posCold : ing.pos;
+  if (own !== null && own !== undefined) return own;
+  const k = key(ing.name);
+  const i = (cold ? COLD_ORDER : HOT_ORDER).indexOf(k);
+  return i < 0 ? LAST : (i + 1) * 10;
+}
+// Alle Zutaten eines Blocks in Belag-Reihenfolge (für die Sortierliste)
+export const topList = (cold) => S.ings.filter((i) => i.cold === cold)
+  .sort((a, b) => rank(a, cold) - rank(b, cold) || a.created - b.created);
+// Zutaten einer Pizza sortieren: erst Ofen, dann kalt – sortiert wird erst beim Anzeigen
+export function sortItems(items) {
+  if (!opt('topOrder')) return items;
+  const known = isOrderDevice() ? S.remote.list : S.ings;
+  const r = new Map(items.map((it) => [it, rank(known.find((x) => x.id === it.id) || known.find((x) => x.name === it.name) || it, !!it.cold)]));
+  return [...items].sort((a, b) => (!!a.cold - !!b.cold) || (r.get(a) - r.get(b)));
+}
+export async function saveTopOrder(ids, cold) {
+  const f = cold ? 'posCold' : 'pos';
+  for (const [n, id] of ids.entries()) {
+    const i = S.ings.find((x) => x.id === id);
+    if (i) { i[f] = (n + 1) * 10; await db.put('ingredients', i); }
+  }
+  emit('ings');
+}
+// Zurück zum Vorschlag; liefert den alten Stand für „Rückgängig“
+export async function resetTopOrder() {
+  const before = S.ings.map(({ id, pos, posCold }) => ({ id, pos, posCold }));
+  await applyTopOrder(before.map(({ id }) => ({ id, pos: null, posCold: null })));
+  return before;
+}
+export async function applyTopOrder(list) {
+  for (const { id, pos, posCold } of list) {
+    const i = S.ings.find((x) => x.id === id);
+    if (i) { i.pos = pos; i.posCold = posCold; await db.put('ingredients', i); }
+  }
+  emit('ings');
+}
+
+// ---------- Schalter ----------
+// Bestell-Schalter kommen am Bestellgerät von der Küche; eine ältere Küche schickt keine → Verhalten wie früher
+const OLD_OPTS = { selTop: false, topOrder: false, noteStep: true, guestLock: false };
+export const opt = (k) => (isOrderDevice() ? (S.remote.opts || OLD_OPTS)[k] : S.settings[k]);
+export const orderOpts = () => ({ selTop: S.settings.selTop, topOrder: S.settings.topOrder, noteStep: S.settings.noteStep, guestLock: S.settings.guestLock });
+
 // Zutaten, aus denen Gäste wählen können
 export function menuIngs() {
   const list = isOrderDevice() ? S.remote.list : S.ings.filter((i) => i.avail);
@@ -75,7 +127,7 @@ export async function setAllAvail(on) {
 
 export function setRemote(msg) {
   const newDay = S.remote.dayId && msg.dayId && S.remote.dayId !== msg.dayId;
-  S.remote = db.normRemote({ dayId: msg.dayId, list: msg.list, at: Date.now() });
+  S.remote = db.normRemote({ dayId: msg.dayId, list: msg.list, opts: msg.opts, at: Date.now() });
   db.kvSet('remote', S.remote);
   if (newDay) { S.log.list = S.log.list.filter((o) => !o.acked); saveLog(); emit('log'); }
   emit('remote');
@@ -88,7 +140,8 @@ export function setPhase(p) {
   emit('phase');
 }
 
-export const queued = () => S.day.orders.filter((o) => o.status !== 'done');
+export const queued = () => S.day.orders.filter((o) => o.status === 'queued');
+export const ovenList = () => S.day.orders.filter((o) => o.status === 'oven').sort((a, b) => a.ovenAt - b.ovenAt);
 export const doneList = () => S.day.orders.filter((o) => o.status === 'done').sort((a, b) => a.doneAt - b.doneAt);
 export const current = () => queued()[0] || null;
 export const findOrder = (id) => S.day.orders.find((o) => o.id === id);
@@ -104,6 +157,7 @@ export function addOrder(o, remote = false) {
   if (findOrder(n.id)) return true; // schon da (doppelt gesendet) → trotzdem bestätigen
   n.status = 'queued';
   n.checked = {};
+  n.ovenAt = null;
   n.doneAt = null;
   n.seq = ++S.day.seq;
   if (remote) { n.src = 'remote'; n.receivedAt = Date.now(); }
@@ -144,6 +198,16 @@ export function toggleCheck(orderId, itemId) {
   return !!o.checked[itemId];
 }
 
+// Belegt → in den Ofen (zu zweit backen)
+export function markOven(id) {
+  const o = findOrder(id);
+  if (!o) return;
+  o.status = 'oven';
+  o.ovenAt = Date.now();
+  saveDay();
+  emit('orders', { oven: id });
+}
+
 export function markDone(id) {
   const o = findOrder(id);
   if (!o) return;
@@ -158,24 +222,35 @@ export function restore(id) {
   const o = findOrder(id);
   if (!o) return;
   o.status = 'queued';
+  o.ovenAt = null;
   o.doneAt = null;
   const rest = S.day.orders.filter((x) => x !== o);
-  const first = rest.findIndex((x) => x.status !== 'done');
+  const first = rest.findIndex((x) => x.status === 'queued');
   rest.splice(first < 0 ? rest.length : first, 0, o);
   S.day.orders = rest;
   saveDay();
   emit('orders', { restored: id });
 }
-export function undoLastDone() {
-  const d = doneList();
-  if (d.length) restore(d[d.length - 1].id);
-  return d.length > 0;
+// „Zurück“: den letzten Schritt zurücknehmen – „Fertig“ (→ Ofen bzw. Warteschlange) oder „Ab in den Ofen“ (→ belegen)
+export function undoLastStep() {
+  const at = (o) => (o.status === 'done' ? o.doneAt : o.ovenAt);
+  const o = [...ovenList(), ...doneList()].reduce((best, x) => (!best || at(x) >= at(best) ? x : best), null);
+  if (!o) return null;
+  if (o.status === 'done' && o.ovenAt && S.settings.duo) {
+    o.status = 'oven';
+    o.doneAt = null;
+    saveDay();
+    emit('orders', { oven: o.id });
+    return { o, to: 'oven' };
+  }
+  restore(o.id);
+  return { o, to: 'queue' };
 }
 
 export function reorderQueue(ids) {
-  const q = ids.map(findOrder).filter((o) => o && o.status !== 'done');
+  const q = ids.map(findOrder).filter((o) => o && o.status === 'queued');
   const rest = queued().filter((o) => !q.includes(o));
-  S.day.orders = [...S.day.orders.filter((o) => o.status === 'done'), ...q, ...rest];
+  S.day.orders = [...S.day.orders.filter((o) => o.status !== 'queued'), ...q, ...rest];
   saveDay();
   emit('orders', { reordered: true });
 }

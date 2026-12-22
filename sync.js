@@ -4,10 +4,10 @@
 // „pizzaabend-<Raumcode>“ an. Das Bestellgerät verbindet sich direkt dorthin.
 // Nachrichten (JSON):
 //   Bestellgerät → Backgerät: hello · order {order} · ping
-//   Backgerät → Bestellgerät: ings {list, dayId} · ack {id} · pong
+//   Backgerät → Bestellgerät: ings {list, dayId, opts} · ack {id} · pong   (opts = Bestell-Schalter, ab Datenversion 2)
 // Bestellungen bleiben im Postausgang des Bestellgeräts, bis ein „ack“ kommt (eindeutige IDs –
 // doppelt ankommende Bestellungen erkennt das Backgerät und bestätigt sie nur erneut).
-import { S, on, emit, addOrder, saveDay, setRemote, ackOrder, outbox, menuIngs } from './store.js';
+import { S, on, emit, addOrder, saveDay, setRemote, ackOrder, outbox, menuIngs, orderOpts } from './store.js';
 import { SCHEMA } from './db.js';
 
 const PREFIX = 'pizzaabend-v1-';
@@ -164,7 +164,8 @@ function ingsMsg() {
     t: 'ings',
     schema: SCHEMA,
     dayId: S.day.id,
-    list: menuIngs().map(({ id, name, cat, cold, std, icon }) => ({ id, name, cat, cold, std, icon, schema: SCHEMA })),
+    opts: orderOpts(),
+    list: menuIngs().map(({ id, name, cat, cold, std, icon, pos, posCold, uses, lastUsed }) => ({ id, name, cat, cold, std, icon, pos, posCold, uses, lastUsed, schema: SCHEMA })),
   };
 }
 function broadcastIngs() {
@@ -173,6 +174,7 @@ function broadcastIngs() {
   for (const { c } of conns.values()) send(c, m);
 }
 on('ings', broadcastIngs);
+on('settings', broadcastIngs);
 on('day', broadcastIngs);
 
 // ---------- Bestellgerät ----------

@@ -49,16 +49,39 @@ von dort einmal auf Handy/Tablet installiert. Danach funktioniert sie auch ohne 
               Pizza vorausgewählt. ✏️ = bearbeiten. „＋ Neue Zutat“ für Neues.
               → „Bestellungen starten“
  2 Bestellen: Handy/Tablet herumgeben. Jeder Gast tippt „Meine Pizza zusammenstellen“,
-              gibt seinen Namen ein, wählt den Belag, optional einen Wunsch, prüft und
+              gibt seinen Namen ein, wählt den Belag (Gewähltes sammelt sich oben unter
+              „Schon drauf“), optional einen Wunsch, prüft und
               tippt „Fertig“. Mehrere Pizzen pro Person sind kein Problem.
               → unten „Zum Backen wechseln“ (oder ⚙️ → „3 · Backen“)
- 3 Backen:    Oben steht die aktuelle Pizza mit Checkliste. Zeile antippen = abgehakt.
-              „❄️ Nach dem Backen“ kommt erst drauf, wenn die Pizza aus dem Ofen ist.
-              „Fertig gebacken“ → nächste Pizza. „◀ Zurück“ holt die letzte wieder.
+ 3 Backen:    „Jetzt belegen“ zeigt die aktuelle Pizza. Die Zutaten stehen in der Reihenfolge,
+              in der sie auf die Pizza kommen. Zeile antippen = abgehakt.
+              „🔥 Ab in den Ofen“ → die Pizza steht oben unter „Im Ofen“, und die nächste
+              kann schon belegt werden. Bei „Im Ofen“ siehst du, was nach dem Backen kalt
+              draufkommt. Danach dort auf „✅ Fertig“ tippen.
+              „◀ Zurück“ nimmt immer den letzten Schritt zurück.
+              Lieber eine Karte mit allem? ⚙️ → „Zu zweit backen“ ausschalten.
               Warteschlange: am ☰ ziehen = Reihenfolge ändern, 🎲 = zufällig mischen.
               Der Bildschirm bleibt im Back-Modus an.
  Ende:        „🏁 Abend beenden“ zeigt die Statistik. „Neuer Backtag“ legt den Abend ab,
               behält die Zutaten und merkt sich, welche Zutaten beliebt waren.
+
+
+ EINSTELLUNGEN FÜRS BACKEN UND BESTELLEN (⚙️)
+ --------------------------------------------
+ Backen
+  - Zu zweit backen: Pizza im Ofen und nächste Pizza gleichzeitig sehen.
+  - Zutaten in Belag-Reihenfolge: aus = nach Beliebtheit sortiert.
+    „↕️ Belag-Reihenfolge ändern“: am ☰ ziehen. Neue Zutaten stehen zuerst am Ende.
+  - Bildschirm anlassen: Bildschirm geht beim Backen nicht aus.
+ Bestellen
+  - Gewählte Zutaten oben sammeln: Was schon auf der Pizza ist, wandert nach oben.
+  - Schritt „Wunsch“ anzeigen: aus = Gäste geben keine Notiz ein.
+  - Einstellungen vor Gästen schützen: kleine Rechenaufgabe vor ⚙️. Verhindert
+    versehentliches Verstellen, ist aber keine echte Sperre.
+ Bei zwei Geräten stellst du alles am Backgerät ein.
+
+ Basilikum warm oder kalt? Phase 1 (Zutaten) → ✏️ bei Basilikum → „Wann kommt sie drauf?“.
+ Am besten vor den ersten Bestellungen – abgegebene Bestellungen behalten die alte Angabe.
 
 
 3. ZWEI GERÄTE KOPPELN
@@ -98,8 +121,8 @@ von dort einmal auf Handy/Tablet installiert. Danach funktioniert sie auch ohne 
 --------------------
  1. Geänderte Dateien im Ordner  Dokumente\Claude\pizzaabend  bereitlegen.
  2. In der Datei  sw.js  die Versionsnummer in der Zeile
-       const CACHE = 'pizzaabend-v1.0.1';
-    erhöhen, z. B. von 'pizzaabend-v1.0.1' auf 'pizzaabend-v1.0.2'.
+       const CACHE = 'pizzaabend-v1.1.0';
+    erhöhen, z. B. von 'pizzaabend-v1.1.0' auf 'pizzaabend-v1.1.1'.
     OHNE diese Änderung bekommen installierte Geräte das Update nicht!
  3. Auf GitHub im Repository „pizzaabend“ → „Add file“ → „Upload files“ →
     die geänderten Dateien (immer auch sw.js) hineinziehen → „Commit changes“.
@@ -113,7 +136,7 @@ von dort einmal auf Handy/Tablet installiert. Danach funktioniert sie auch ohne 
 SICHERUNG
 ---------
  ⚙️ → „Sicherung speichern“ lädt eine Datei (pizzaabend-sicherung-DATUM.json) herunter:
- deine Zutatenliste und – wenn angehakt – die vergangenen Abende.
+ deine Zutatenliste, die Einstellungen und – wenn angehakt – die vergangenen Abende.
  ⚙️ → „Sicherung laden“ liest so eine Datei wieder ein (auch auf einem anderen Gerät).
  Vorhandene Zutaten werden dabei zusammengeführt, nicht gelöscht.
 

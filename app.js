@@ -1,5 +1,5 @@
 // Pizzaabend – Start, Kopfzeile, Navigation (inkl. Android-Zurück-Geste), Einstellungen ⚙️
-import { S, on, emit, loadAll, saveSettings, saveDevice, setPhase, isOrderDevice, isBakeDevice, clearLog } from './store.js';
+import { S, on, emit, loadAll, saveSettings, saveDevice, setPhase, isOrderDevice, isBakeDevice, clearLog, opt } from './store.js';
 import * as db from './db.js';
 import { h, toast, sheet, confirmBox, hasOverlay, closeTop, download, switchRow } from './ui.js';
 import { applyMotionClass, pulse, sfx, buzz } from './fx.js';
@@ -8,9 +8,10 @@ import { setupView } from './setup.js';
 import { orderView, ordersListSheet, sentListSheet } from './order.js';
 import { bakeView, statsSheet } from './bake.js';
 import { pairView, pairCard, connLabel, join, scanSheet } from './pair.js';
+import { toppingOrderSheet } from './topping-order.js';
 import * as sync from './sync.js';
 
-export const VERSION = '1.0.1';
+export const VERSION = '1.1.0';
 
 const main = document.getElementById('main');
 let view = null;
@@ -126,8 +127,8 @@ function renderHeader() {
       i ? h('span.ph-arrow', { 'aria-hidden': 'true', text: '›' }) : null,
       h('span.ph-num', { text: String(n) }), h('span.ph-label', { text: label })))) : h('span'),
     h('div.top-right',
-      d.mode === 'dual' ? h('button.conn', { id: 'conn', onclick: settings, 'aria-label': 'Verbindungsstatus' }) : null,
-      h('button.icon-btn.gear', { 'aria-label': 'Einstellungen', onclick: settings, text: '⚙️' })));
+      d.mode === 'dual' ? h('button.conn', { id: 'conn', onclick: openSettings, 'aria-label': 'Verbindungsstatus' }) : null,
+      h('button.icon-btn.gear', { 'aria-label': 'Einstellungen', onclick: openSettings, text: '⚙️' })));
   renderConn();
 }
 function renderConn() {
@@ -161,6 +162,25 @@ addEventListener('pointerup', () => { if (!armedWithGesture) arm(); }, { capture
 let installPrompt = null;
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installPrompt = e; });
 addEventListener('appinstalled', () => { installPrompt = null; toast('Installiert! 🍕'); });
+
+// „Einstellungen vor Gästen schützen“: kleine Rechenaufgabe gegen versehentliches Verstellen (kein echter Zugriffsschutz).
+// Am Backgerät nicht nötig – dort sind keine Gäste.
+function openSettings() {
+  if (!opt('guestLock') || isBakeDevice()) { settings(); return; }
+  const a = 6 + Math.floor(Math.random() * 4);
+  const b = 3 + Math.floor(Math.random() * 6);
+  const answers = [a * b, a * b + a, a * b - b, a * b + 2].sort(() => Math.random() - 0.5);
+  const q = sheet('Nur für den Gastgeber', [
+    h('p.lock-q', { text: `Wie viel ist ${a} × ${b}?` }),
+    h('div.lock-answers', answers.map((n) => h('button.btn', {
+      text: String(n),
+      onclick: () => {
+        q.close();
+        if (n === a * b) settings(); else toast('Leider falsch 😉');
+      },
+    }))),
+  ], { cls: 'small' });
+}
 
 function settings() {
   const d = S.device;
@@ -210,8 +230,24 @@ function settings() {
         S.log.list.some((o) => o.acked) ? h('button.btn.small.ghost', { onclick: () => { clearLog(); toast('Liste geleert'); } }, '🧹 Angekommene aus der Liste entfernen') : null)));
   }
 
-  // Darstellung
   const set = (k, v) => { S.settings[k] = v; saveSettings(); applySettings(); };
+  // Backen & Bestellen (am Backgerät bzw. Einzelgerät; die Bestell-Schalter gehen automatisch ans Bestellgerät)
+  const flip = (k) => (v) => { set(k, v); emit('settings'); };
+  if (!isOrderDevice() && d.mode) {
+    sections.push(section('🔥 Backen',
+      switchRow('Zu zweit backen', S.settings.duo, flip('duo'), 'Zeigt die Pizza im Ofen und die nächste zum Belegen gleichzeitig'),
+      switchRow('Zutaten in Belag-Reihenfolge', S.settings.topOrder, flip('topOrder'), 'Was zuerst auf die Pizza kommt, steht oben'),
+      h('button.btn.small', { onclick: () => toppingOrderSheet() }, '↕️ Belag-Reihenfolge ändern'),
+      switchRow('Bildschirm anlassen', S.settings.awake, flip('awake'), 'Beim Backen geht der Bildschirm nicht aus')));
+    sections.push(section('🍕 Bestellen',
+      switchRow('Gewählte Zutaten oben sammeln', S.settings.selTop, flip('selTop'), 'Was schon auf der Pizza ist, wandert nach oben'),
+      switchRow('Schritt „Wunsch“ anzeigen', S.settings.noteStep, flip('noteStep'), 'Gäste können eine Notiz an die Küche schreiben'),
+      switchRow('Einstellungen vor Gästen schützen', S.settings.guestLock, flip('guestLock'), 'Kleine Rechenaufgabe vor ⚙️')));
+  } else if (isOrderDevice()) {
+    sections.push(section('🍕 Bestellen', h('p.muted.small', { text: 'Die Schalter fürs Bestellen stellst du am Backgerät ein (⚙️).' })));
+  }
+
+  // Darstellung
   const themeSeg = h('div.segmented', ...[['auto', 'Automatisch'], ['light', '☀️ Hell'], ['dark', '🌙 Dunkel']].map(([v, label]) => h('button', {
     class: S.settings.theme === v ? 'on' : '', text: label,
     onclick: (e) => { set('theme', v); [...themeSeg.children].forEach((b) => b.classList.toggle('on', b === e.currentTarget)); },
@@ -227,7 +263,7 @@ function settings() {
     const withHist = h('input', { type: 'checkbox', checked: true });
     const file = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: () => importFile(file) });
     sections.push(section('Sicherung',
-      h('p.muted.small', { text: 'Zutatenliste (und vergangene Abende) als Datei sichern oder auf ein anderes Gerät übertragen.' }),
+      h('p.muted.small', { text: 'Zutatenliste, Einstellungen (und vergangene Abende) als Datei sichern oder auf ein anderes Gerät übertragen.' }),
       h('label.check-line', withHist, h('span', { text: 'Vergangene Abende mitsichern' })),
       h('div.row.wrap',
         h('button.btn', {
@@ -280,7 +316,9 @@ async function importFile(input) {
     const data = JSON.parse(await f.text());
     const r = await db.importBackup(data);
     await loadAll();
+    applySettings();
     emit('ings');
+    emit('settings');
     toast(`Geladen: ${r.ing} Zutaten${r.hist ? `, ${r.hist} vergangene Abende` : ''} ✓` + (r.newer ? ' (Datei stammt aus einer neueren App-Version)' : ''), { ms: 6000 });
     if (viewName === 'setup') show('setup', { force: true });
   } catch (e) {

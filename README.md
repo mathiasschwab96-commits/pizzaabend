@@ -13,8 +13,8 @@ Adresse (nach dem Hochladen): https://mathiasschwab96-commits.github.io/pizzaabe
 | Phase | Wer | Was |
 |---|---|---|
 | 1 Zutaten | du | Zutaten antippen, die heute da sind · ⭐ Standardzutaten · neue Zutat (Name, Vegetarisch / Fleisch & Fisch, ❄️ kalt, Emoji) · bearbeiten/löschen (mit Rückgängig) |
-| 2 Bestellen | Gäste | Name → Belag (große Kacheln, Vegetarisch 🌱 / Fleisch & Fisch 🥩 getrennt, ❄️ kalte Zutaten markiert, Standardzutaten vorausgewählt) → Wunsch (Notiz mit Schnellwahl) → Check → Fertig |
-| 3 Backen | du | Warteschlange mit Drag & Drop (☰), 🎲 Würfeln, aktuelle Pizza groß mit Checklisten „🔥 In den Ofen“ und „❄️ Nach dem Backen“, Notiz hervorgehoben, „Pizza 3 von 8“, Vorschau der nächsten, Erledigt-Liste mit Zurückholen, Bildschirm bleibt an |
+| 2 Bestellen | Gäste | Name → Belag (große Kacheln, Vegetarisch 🌱 / Fleisch & Fisch 🥩 getrennt, ❄️ kalte Zutaten markiert, Standardzutaten vorausgewählt, alles Gewählte sammelt sich oben unter „Schon drauf ✅“) → Wunsch (Notiz mit Schnellwahl) → Check → Fertig |
+| 3 Backen | du | Warteschlange mit Drag & Drop (☰), 🎲 Würfeln, zu zweit backen: „🔥 Im Ofen“ (mit den kalten Zutaten) und „👩‍🍳 Jetzt belegen“ gleichzeitig, Zutaten in Belag-Reihenfolge zum Abhaken, Notiz hervorgehoben, „Pizza 3 von 8“, Vorschau der nächsten, Erledigt-Liste mit Zurückholen, Bildschirm bleibt an |
 
 **Geräte-Modi** (beim ersten Start wählen, jederzeit über ⚙️ änderbar)
 - **Ein Gerät:** alles auf einem Gerät, komplett offline.
@@ -24,13 +24,17 @@ Adresse (nach dem Hochladen): https://mathiasschwab96-commits.github.io/pizzaabe
   Bei Verbindungsabbruch bleiben Bestellungen im Postausgang des Bestellgeräts und werden nach dem
   automatischen Wiederverbinden nachgeschickt. Der Gast bekommt sein „Danke“ erst, wenn die Küche quittiert hat.
 
+**Einstellbar unter ⚙️** (am Backgerät bzw. Einzelgerät, wirkt sofort auch am Bestellgerät)
+- Backen: Zu zweit backen · Zutaten in Belag-Reihenfolge (Reihenfolge per ☰ änderbar) · Bildschirm anlassen
+- Bestellen: Gewählte Zutaten oben sammeln · Schritt „Wunsch“ · Einstellungen vor Gästen schützen (Rechenaufgabe)
+
 **Weiteres**
 - Smartphone- und Tablet-Layouts (Hoch/Quer), Split-View am Tablet im Back-Modus
 - Hell-/Dunkelmodus (automatisch oder fest), hoher Kontrast, große Touch-Flächen (≥ 48 px)
 - Android-Zurück-Geste wirft Gäste nicht aus der Bestellung (geht nur einen Schritt zurück)
 - Alles wird laufend gespeichert und übersteht Neuladen/Schließen
 - „Neuer Backtag“ legt den Abend ab, behält die Zutaten und aktualisiert die Beliebtheit
-- Sicherung als JSON-Datei (Zutaten + optional vergangene Abende), Import führt zusammen statt zu überschreiben
+- Sicherung als JSON-Datei (Zutaten, Einstellungen + optional vergangene Abende), Import führt zusammen statt zu überschreiben
 - ⚙️ „Als App installieren“
 
 ## 🎁 Kreative Extras zum Entdecken
@@ -39,8 +43,8 @@ Adresse (nach dem Hochladen): https://mathiasschwab96-commits.github.io/pizzaabe
    Rucola, Burrata & Co. fallen animiert auf den Teig, Tomatensauce verläuft. Unbekannte Zutaten erscheinen als ihr Emoji.
 2. **Lustige Pizzanamen** passend zum Belag („La Piccante di Anna“, „Aloha Clara!“, „Mamma Mia, Ben!“) – mit 🎲 neu würfeln.
 3. **Danke-Bildschirm mit Holzofen** – die Pizza fliegt in den Ofen, Basilikum-Konfetti.
-4. **„Fertig gebacken“** – Pizza fliegt in die Erledigt-Liste, Fanfare; die nächste Karte schiebt sich herein.
-   Sind alle Ofen-Zutaten abgehakt, wird der Knopf grün: „Ab in den Ofen! 🔥“.
+4. **„Ab in den Ofen“ und „Fertig“** – die Pizza fliegt in den Ofen-Bereich, die nächste Karte schiebt sich herein,
+   zum Schluss gibt es eine Fanfare. Sind alle Zutaten abgehakt, wird der Knopf grün.
 5. **Würfeln mit Misch-Animation** – die Bestellzettel wackeln und wirbeln an ihre neuen Plätze.
    Eine schon angefangene Pizza bleibt vorne.
 6. **Pizzeria-Klingel** – neue Bestellung am Backgerät: „Ding-Ding“, Vibration, der Zettel flattert in die Warteschlange und glüht kurz.
@@ -72,7 +76,9 @@ store.js              Zustand der App und alle Änderungen (Bestellungen, Zutate
 db.js                 IndexedDB, Datenversion SCHEMA, Normalisierung/Migration, Sicherung, Beispiel-Zutaten
 setup.js              Phase 1: Zutaten vorbereiten
 order.js              Phase 2: Bestellablauf der Gäste, Bestellungen bearbeiten
-bake.js               Phase 3: Warteschlange, Drag & Drop, Würfeln, Checklisten, Statistik
+bake.js               Phase 3: Im Ofen / Jetzt belegen, Warteschlange, Würfeln, Checklisten, Statistik
+topping-order.js      Belag-Reihenfolge ändern (⚙️)
+drag.js               Sortieren per Ziehen am ☰
 pair.js               Koppeln: QR-Karte, Code-Eingabe, Scanner
 sync.js               Gerätekopplung (PeerJS/WebRTC), Postausgang, Wiederverbinden
 pizza.js              Pizza-Zeichnung (SVG) und Pizzanamen
@@ -86,7 +92,7 @@ lib/                  peerjs.min.js, qr.js
 
 ## Datenversion
 
-Alle gespeicherten Objekte und Sicherungsdateien tragen `schema` (aktuell **1**, siehe `db.js`).
+Alle gespeicherten Objekte und Sicherungsdateien tragen `schema` (aktuell **2**, siehe `db.js`).
 Beim Lesen laufen sie durch die `norm…`-Funktionen in `db.js`, die ältere Stände ergänzen und unbekannte
 Felder aufbewahren. So bleiben Daten und Sicherungen auch mit späteren Versionen lesbar.
 
