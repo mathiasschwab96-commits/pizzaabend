@@ -2,6 +2,7 @@
 import { S, on, emit, menuIngs, sortItems, opt, isOrderDevice, addOrder, logOrder, newOrder, updateOrder, deleteOrder, reinsertOrder, queued, ovenList, doneList, findOrder } from './store.js';
 import { h, toast, sheet } from './ui.js';
 import { createPizza, pizzaName, namePool } from './pizza.js';
+import { symbol } from './drawings.js';
 import { sfx, buzz, burstFrom, flyTo, pulse, motionOK } from './fx.js';
 import { scrollParent } from './drag.js';
 import * as sync from './sync.js';
@@ -95,7 +96,7 @@ function selItems() {
   const menu = menuIngs();
   menu.forEach((i) => st.d.items.set(i.id, i));
   // Reihenfolge wie auf der Karte
-  return menu.filter((i) => st.d.sel.has(i.id)).map(({ id, name, icon, cat, cold }) => ({ id, name, icon, cat, cold }));
+  return menu.filter((i) => st.d.sel.has(i.id)).map(({ id, name, icon, draw, cat, cold }) => ({ id, name, icon, draw, cat, cold }));
 }
 
 function updateName(force = false) {
@@ -199,7 +200,7 @@ function tile(i, on, toggle) {
     onclick: (e) => toggle(b, e),
   },
   h('span.tile-check', { 'aria-hidden': 'true', text: '✓' }),
-  h('span.tile-ico', { 'aria-hidden': 'true', text: i.icon || '🍽️' }),
+  h('span.tile-ico', { 'aria-hidden': 'true' }, symbol(i, '🍽️')),
   h('span.tile-name', { text: i.name }),
   i.cat === 'meat' ? h('span.tile-meat', { title: 'Fleisch & Fisch', text: '🥩' }) : null,
   i.cold ? h('span.tile-cold', { text: '❄️ nach dem Backen' }) : null);
@@ -368,8 +369,8 @@ export function ticket(o, { big = false } = {}) {
       h('h2.ticket-guest', { text: o.guest }),
       o.pizzaName ? h('p.ticket-name', { text: o.pizzaName }) : null,
       h('h4', { text: '🔥 Kommt in den Ofen' }),
-      h('ul.item-list', hot.length ? hot.map((i) => h('li', { text: `${i.icon || '•'} ${i.name}` })) : h('li.muted', { text: 'nur Teig' })),
-      cold.length ? [h('h4.cold-title', { text: '❄️ Nach dem Backen' }), h('ul.item-list.cold', cold.map((i) => h('li', { text: `${i.icon || '•'} ${i.name}` })))] : null,
+      h('ul.item-list', hot.length ? hot.map((i) => h('li', symbol(i), ' ' + i.name)) : h('li.muted', { text: 'nur Teig' })),
+      cold.length ? [h('h4.cold-title', { text: '❄️ Nach dem Backen' }), h('ul.item-list.cold', cold.map((i) => h('li', symbol(i), ' ' + i.name)))] : null,
       o.note ? h('p.note', { text: '📝 ' + o.note }) : null));
 }
 
@@ -476,7 +477,7 @@ export function editOrderSheet(order) {
       }, '🗑️ Löschen'),
       h('button.btn.primary', {
         onclick: () => {
-          const items = list.filter((i) => sel.has(i.id)).map(({ id, name: n, icon, cat, cold }) => ({ id, name: n, icon, cat, cold }));
+          const items = list.filter((i) => sel.has(i.id)).map(({ id, name: n, icon, draw, cat, cold }) => ({ id, name: n, icon, draw, cat, cold }));
           const keep = new Set(items.map((i) => i.id));
           const checked = Object.fromEntries(Object.entries(o.checked).filter(([k]) => keep.has(k)));
           updateOrder(o.id, { guest: name.value.trim() || o.guest, items, note: note.value.trim(), checked });

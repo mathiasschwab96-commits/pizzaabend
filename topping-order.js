@@ -2,6 +2,7 @@
 import { topList, saveTopOrder, resetTopOrder, applyTopOrder } from './store.js';
 import { h, sheet, toast } from './ui.js';
 import { enableDrag } from './drag.js';
+import { symbol } from './drawings.js';
 
 export function toppingOrderSheet() {
   const body = h('div.top-order');
@@ -11,7 +12,7 @@ export function toppingOrderSheet() {
       if (!items.length) return null;
       const list = h('ol.queue.sort-list', { 'aria-label': title }, items.map((i, n) => h('li.q-item', { dataset: { id: i.id } },
         h('span.handle', { 'aria-label': 'Ziehen zum Verschieben', title: 'Ziehen', text: '☰' }),
-        h('div.sort-main', h('span.sort-num', { text: String(n + 1) }), h('span.sort-ico', { 'aria-hidden': 'true', text: i.icon || '•' }), h('strong', { text: i.name })))));
+        h('div.sort-main', h('span.sort-num', { text: String(n + 1) }), h('span.sort-ico', { 'aria-hidden': 'true' }, symbol(i)), h('strong', { text: i.name })))));
       const before = items.map((i) => i.id).join();
       enableDrag(list, {
         onEnd: async (ids) => {

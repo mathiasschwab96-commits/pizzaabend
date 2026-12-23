@@ -1,5 +1,6 @@
 // Pizzaabend – Zustand der App und alle Änderungen daran (speichert sofort in IndexedDB)
 import * as db from './db.js';
+import { kindOf } from './drawings.js';
 
 export const S = {
   settings: null, // Darstellung, Töne …
@@ -86,6 +87,24 @@ export async function applyTopOrder(list) {
     const i = S.ings.find((x) => x.id === id);
     if (i) { i.pos = pos; i.posCold = posCold; await db.put('ingredients', i); }
   }
+  emit('ings');
+}
+
+// Zeichnungen statt Emojis für alle Zutaten, zu denen es eine passende gibt; liefert den alten Stand für „Rückgängig“
+export async function useDrawings() {
+  const before = [];
+  for (const i of S.ings) {
+    const k = kindOf(i.name);
+    if (i.draw || k === 'emoji') continue;
+    before.push(i.id);
+    i.draw = k;
+    await db.put('ingredients', i);
+  }
+  emit('ings');
+  return before;
+}
+export async function dropDrawings(ids) {
+  for (const i of S.ings) if (ids.includes(i.id)) { i.draw = ''; await db.put('ingredients', i); }
   emit('ings');
 }
 

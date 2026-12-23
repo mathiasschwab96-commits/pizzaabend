@@ -1,5 +1,5 @@
 // Pizzaabend – Start, Kopfzeile, Navigation (inkl. Android-Zurück-Geste), Einstellungen ⚙️
-import { S, on, emit, loadAll, saveSettings, saveDevice, setPhase, isOrderDevice, isBakeDevice, clearLog, opt } from './store.js';
+import { S, on, emit, loadAll, saveSettings, saveDevice, setPhase, isOrderDevice, isBakeDevice, clearLog, opt, useDrawings, dropDrawings } from './store.js';
 import * as db from './db.js';
 import { h, toast, sheet, confirmBox, hasOverlay, closeTop, download, switchRow } from './ui.js';
 import { applyMotionClass, pulse, sfx, buzz } from './fx.js';
@@ -11,7 +11,7 @@ import { pairView, pairCard, connLabel, join, scanSheet } from './pair.js';
 import { toppingOrderSheet } from './topping-order.js';
 import * as sync from './sync.js';
 
-export const VERSION = '1.1.0';
+export const VERSION = '1.2.0';
 
 const main = document.getElementById('main');
 let view = null;
@@ -256,7 +256,16 @@ function settings() {
     switchRow('Animationen', S.settings.anim, (v) => set('anim', v), 'Belag fällt auf die Pizza, Konfetti …'),
     switchRow('Töne', S.settings.sound, (v) => set('sound', v), 'Klingel bei neuer Bestellung, Klicks'),
     switchRow('Vibration', S.settings.vibrate, (v) => set('vibrate', v)),
-    h('div.field', h('span', { text: 'Design' }), themeSeg)));
+    h('div.field', h('span', { text: 'Design' }), themeSeg),
+    isOrderDevice() || !d.mode ? null : h('div.field', h('span', { text: 'Zutaten-Symbole' }),
+      h('p.muted.small', { text: 'Gezeichnete Symbole statt Emojis, für alle Zutaten mit passender Zeichnung.' }),
+      h('button.btn.small', {
+        onclick: async () => {
+          const ids = await useDrawings();
+          if (!ids.length) { toast('Alle passenden Zutaten haben schon ein gezeichnetes Symbol.'); return; }
+          toast(ids.length === 1 ? '1 Zutat umgestellt' : `${ids.length} Zutaten umgestellt`, { action: 'Rückgängig', ms: 6000, onAction: () => dropDrawings(ids) });
+        },
+      }, '🎨 Zeichnungen übernehmen'))));
 
   // Sicherung
   if (!isOrderDevice()) {

@@ -10,6 +10,7 @@ Status: 🟡 offen · 🟢 umgesetzt (mit Version)
 | 3 | Gewählte Zutaten beim Bestellen ganz oben sammeln (auch vom Gast gewählte) | Wunsch | 🟢 umgesetzt (1.1.0) |
 | 4 | Zu zweit backen: Pizza im Ofen mit kalten Zutaten sichtbar halten, abschaltbar unter ⚙️ | Wunsch | 🟢 umgesetzt (1.1.0) |
 | 5 | Weitere Einstellungen unter ⚙️ zum Ein- und Ausschalten | Wunsch | 🟢 umgesetzt (1.1.0) |
+| 6 | Gezeichnete Symbole für Zutaten, viele neue Zutaten, Pizza im Napoletana-Stil | Wunsch | 🟢 umgesetzt (1.2.0) |
 
 ---
 
@@ -177,6 +178,22 @@ Bestellgerät. Kennt ein Gerät mit älterer Version einen Schalter nicht, gilt 
 
 **Technik:** Neue Felder in `normSettings`, gleiche Datenversion (`SCHEMA` 2) wie Punkt 1 und 4. Fehlende Werte in alten
 Daten und Sicherungen bekommen die Voreinstellung.
+
+---
+
+## 6. Gezeichnete Symbole und Pizza Napoletana
+
+**Wunsch:** Für manche Zutaten (z. B. scharfe Salami, Schiacciata) gibt es kein passendes Emoji. Weitere bekannte
+Zutaten ergänzen. Die Pizza soll immer an eine Pizza Napoletana erinnern.
+
+**Lösung:**
+- 74 gezeichnete Symbole in fünf Gruppen, sichtbar auf Kacheln, in Checklisten und auf der Pizza.
+- Die App schlägt beim Eintippen Symbol, Kategorie und warm/kalt nach dem Namen vor. Alles bleibt änderbar.
+- Vorhandene Zutaten behalten ihr Emoji. ⚙️ → „🎨 Zeichnungen übernehmen“ stellt alle passenden um (mit Rückgängig).
+- Pizza mit hohem, luftigem Rand, Blasen und Leopardenflecken, Sauce mit Ölrand, Mozzarella in Stücken.
+- Das Feld „oder eigenes Emoji“ ist entfallen, die Emoji-Auswahl liegt unter „Lieber ein Emoji“.
+
+**Technik:** Neues Feld `draw` an Zutat und Bestellung, Datenversion (`SCHEMA`) 3.
 
 ---
 

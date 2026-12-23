@@ -50,6 +50,11 @@ Lässt sich eine neue Angabe nicht sicher ableiten, wird nichts geraten oder sti
   sichtbar, wenn der Schalter ausgeht. „Zurück“ = `undoLastStep()` (jüngstes `ovenAt`/`doneAt`).
 - Belag-Reihenfolge: `pos`/`posCold` an der Zutat, `null` = Vorschlag nach Namen (`HOT_ORDER`/`COLD_ORDER` in `store.js`).
   Sortiert wird erst beim Anzeigen (`sortItems`), nie in der Bestellung selbst.
+- Zutaten-Symbole: `draw` = Schlüssel aus `drawings.js` (leer = Emoji aus `icon`). Anzeige immer über `symbol(item)`,
+  Zeichnung auf der Pizza über `drawKind(item)`. Schlüssel nie umbenennen oder entfernen (stehen in Sicherungen);
+  unbekannte Schlüssel bleiben gespeichert und fallen auf Emoji bzw. Namenserkennung zurück. Neue Zeichnung: `SHAPE`, `COUNT`,
+  `KINDS` und `DRAWINGS` ergänzen.
+- Die Pizza soll immer an eine Pizza Napoletana erinnern (hoher, luftiger Rand mit Leopardenflecken).
 - Schalter immer über `opt('…')` lesen, wenn sie auch am Bestellgerät gelten; sie kommen dort als `opts` mit der
   Zutatenliste. Fehlen sie (ältere Küche), gilt das alte Verhalten (`OLD_OPTS`). Nach Änderung `emit('settings')`.
 - Andere Apps liegen unter derselben Adresse: im Service Worker nur Speicher mit eigenem Präfix löschen.

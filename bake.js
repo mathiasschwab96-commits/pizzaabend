@@ -6,6 +6,7 @@
 import { S, on, emit, queued, ovenList, doneList, current, markOven, markDone, undoLastStep, restore, reorderQueue, shuffleQueue, toggleCheck, sortItems, stats, newDay, isBakeDevice } from './store.js';
 import { h, toast, sheet, confirmBox } from './ui.js';
 import { createPizza } from './pizza.js';
+import { symbol } from './drawings.js';
 import { sfx, buzz, burstFrom, flyTo, pulse, keepAwake, motionOK } from './fx.js';
 import { editOrderSheet } from './order.js';
 import { pairCard } from './pair.js';
@@ -150,7 +151,7 @@ function checkRow(o, it, onChange) {
       if (v) buzz(12);
       onChange?.(v);
     },
-  }, h('span.box', { 'aria-hidden': 'true' }), h('span.ico', { 'aria-hidden': 'true', text: it.icon || '•' }), h('span.label', { text: it.name }));
+  }, h('span.box', { 'aria-hidden': 'true' }), h('span.ico', { 'aria-hidden': 'true' }, symbol(it)), h('span.label', { text: it.name }));
   return row;
 }
 
@@ -382,7 +383,7 @@ export function statsSheet() {
     s.n ? h('div.stat-grid', card('🍕', s.n, s.n === 1 ? 'Pizza' : 'Pizzen'), card('👥', s.guests, s.guests === 1 ? 'Gast' : 'Gäste'), card('🌱', s.veg, 'vegetarisch')) : null,
     s.top.length ? h('div.stat-row',
       h('h3', { text: '🏆 Beliebteste Zutat' }),
-      h('p.stat-big', { text: `${s.top[0].item.icon || ''} ${s.top[0].item.name} (${s.top[0].n}×)` }),
+      h('p.stat-big', symbol(s.top[0].item, ''), ` ${s.top[0].item.name} (${s.top[0].n}×)`),
       s.top.length > 1 ? h('p.muted', { text: 'danach: ' + s.top.slice(1).map((t) => `${t.item.name} (${t.n}×)`).join(', ') }) : null) : null,
     s.bold ? h('div.stat-row',
       h('h3', { text: '🦁 Mutigste Pizza' }),

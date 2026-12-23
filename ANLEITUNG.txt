@@ -46,7 +46,9 @@ von dort einmal auf Handy/Tablet installiert. Danach funktioniert sie auch ohne 
  SO LÄUFT EIN ABEND (EIN GERÄT)
  ------------------------------
  1 Zutaten:   Antippen, was heute da ist (Häkchen). ⭐ = Standardzutat, ist bei jeder
-              Pizza vorausgewählt. ✏️ = bearbeiten. „＋ Neue Zutat“ für Neues.
+              Pizza vorausgewählt. ✏️ = bearbeiten. „＋ Neue Zutat“ für Neues:
+              Name eintippen, die App schlägt das passende Symbol vor. Oder gleich ein
+              gezeichnetes Symbol antippen, dann ist der Name schon ausgefüllt.
               → „Bestellungen starten“
  2 Bestellen: Handy/Tablet herumgeben. Jeder Gast tippt „Meine Pizza zusammenstellen“,
               gibt seinen Namen ein, wählt den Belag (Gewähltes sammelt sich oben unter
@@ -79,6 +81,10 @@ von dort einmal auf Handy/Tablet installiert. Danach funktioniert sie auch ohne 
   - Einstellungen vor Gästen schützen: kleine Rechenaufgabe vor ⚙️. Verhindert
     versehentliches Verstellen, ist aber keine echte Sperre.
  Bei zwei Geräten stellst du alles am Backgerät ein.
+
+ Zutaten-Symbole: Über 70 Zutaten haben eine eigene Zeichnung. Hast du schon länger Zutaten
+ mit Emojis? ⚙️ → „🎨 Zeichnungen übernehmen“ stellt alle passenden auf einmal um
+ (mit „Rückgängig“). Einzeln geht es über ✏️ an der Zutat. Emojis gibt es dort weiterhin.
 
  Basilikum warm oder kalt? Phase 1 (Zutaten) → ✏️ bei Basilikum → „Wann kommt sie drauf?“.
  Am besten vor den ersten Bestellungen – abgegebene Bestellungen behalten die alte Angabe.
@@ -121,8 +127,8 @@ von dort einmal auf Handy/Tablet installiert. Danach funktioniert sie auch ohne 
 --------------------
  1. Geänderte Dateien im Ordner  Dokumente\Claude\pizzaabend  bereitlegen.
  2. In der Datei  sw.js  die Versionsnummer in der Zeile
-       const CACHE = 'pizzaabend-v1.1.0';
-    erhöhen, z. B. von 'pizzaabend-v1.1.0' auf 'pizzaabend-v1.1.1'.
+       const CACHE = 'pizzaabend-v1.2.0';
+    erhöhen, z. B. von 'pizzaabend-v1.2.0' auf 'pizzaabend-v1.2.1'.
     OHNE diese Änderung bekommen installierte Geräte das Update nicht!
  3. Auf GitHub im Repository „pizzaabend“ → „Add file“ → „Upload files“ →
     die geänderten Dateien (immer auch sw.js) hineinziehen → „Commit changes“.

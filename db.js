@@ -10,12 +10,17 @@
 //   2 (App 1.1) – Zutat: Platz beim Belegen (pos = vor dem Backen, posCold = nach dem Backen; null = Vorschlag
 //                 der App), Bestellung: Zustand „oven“ mit ovenAt, Einstellungen: Schalter für Backen und
 //                 Bestellen, Zutatenliste ans Bestellgerät mit opts, Sicherung enthält die Einstellungen
-export const SCHEMA = 2;
+//   3 (App 1.2) – Zutat und Zutat in der Bestellung: gezeichnetes Symbol (draw = Schlüssel aus drawings.js;
+//                 leer = wie bisher Emoji aus icon)
+export const SCHEMA = 3;
+
+import { kindOf } from './drawings.js';
 
 const DB_NAME = 'pizzaabend';
 const DB_VERSION = 1; // Aufbau der IndexedDB (Speicherbereiche) – unabhängig von SCHEMA
 
 let dbp = null;
+
 function open() {
   if (dbp) return dbp;
   dbp = new Promise((resolve, reject) => {
@@ -79,6 +84,7 @@ export function normIngredient(raw) {
     std: !!o.std, // Standardzutat (bei neuen Bestellungen vorausgewählt)
     avail: !!o.avail, // heute vorhanden
     icon: str(o.icon, 16),
+    draw: str(o.draw, 30), // gezeichnetes Symbol, hat Vorrang vor icon
     uses: Math.max(0, Math.round(num(o.uses))),
     lastUsed: num(o.lastUsed),
     created: num(o.created, Date.now()),
@@ -91,7 +97,7 @@ export function normIngredient(raw) {
 export function normItem(raw) {
   const o = obj(raw);
   if (!o || !str(o.name, 40)) return null;
-  return { ...o, id: str(o.id, 80) || uid(), name: str(o.name, 40), icon: str(o.icon, 16), cat: o.cat === 'meat' ? 'meat' : 'veg', cold: !!o.cold };
+  return { ...o, id: str(o.id, 80) || uid(), name: str(o.name, 40), icon: str(o.icon, 16), draw: str(o.draw, 30), cat: o.cat === 'meat' ? 'meat' : 'veg', cold: !!o.cold };
 }
 
 export function normOrder(raw) {
@@ -232,7 +238,7 @@ const SEED = [
 export function seedIngredients() {
   const now = Date.now();
   return SEED.map(([name, icon, cat, cold, std], i) => normIngredient({
-    id: 'seed-' + i, name, icon, cat, cold, std, avail: i < 12 || i === 14 || i === 17 || i === 18 || i === 22,
+    id: 'seed-' + i, name, icon, draw: kindOf(name), cat, cold, std, avail: i < 12 || i === 14 || i === 17 || i === 18 || i === 22,
     uses: 0, lastUsed: 0, created: now + i,
   }));
 }
@@ -263,7 +269,7 @@ export async function importBackup(data) {
     if (!i) continue;
     const ex = byId.get(i.id) || byName.get(i.name.toLowerCase());
     const merged = ex
-      ? { ...ex, ...i, id: ex.id, avail: ex.avail, uses: Math.max(ex.uses, i.uses), lastUsed: Math.max(ex.lastUsed, i.lastUsed),
+      ? { ...ex, ...i, id: ex.id, draw: 'draw' in raw ? i.draw : ex.draw, avail: ex.avail, uses: Math.max(ex.uses, i.uses), lastUsed: Math.max(ex.lastUsed, i.lastUsed),
         schema: Math.max(ex.schema, i.schema), pos: i.pos ?? ex.pos, posCold: i.posCold ?? ex.posCold } // ältere Dateien kennen den Platz nicht
       : i;
     await put('ingredients', merged);

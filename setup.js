@@ -3,6 +3,7 @@ import { S, on, emit, sortIngs, upsertIng, deleteIng, patchIng, setAllAvail, set
 import { h, toast, sheet } from './ui.js';
 import { sfx, pulse } from './fx.js';
 import { pairCard } from './pair.js';
+import { DRAWINGS, drawingSVG, symbol, kindOf } from './drawings.js';
 
 let root = null;
 
@@ -84,7 +85,7 @@ function setupTile(i) {
       },
     },
     h('span.tile-check', { 'aria-hidden': 'true', text: '✓' }),
-    h('span.tile-ico', { 'aria-hidden': 'true', text: i.icon || '🍽️' }),
+    h('span.tile-ico', { 'aria-hidden': 'true' }, symbol(i, '🍽️')),
     h('span.tile-name', { text: i.name }),
     i.cold ? h('span.tile-cold', { text: '❄️ kalt' }) : null),
     h('div.tile-tools',
@@ -103,30 +104,86 @@ const EMOJIS = ['🍅', '🧀', '🌿', '🍄', '🫒', '🫑', '🧅', '🧄', 
 
 function editSheet(ing) {
   const isNew = !ing || !ing.id;
-  const d = { name: '', cat: 'veg', cold: false, std: false, icon: '', avail: true, ...(ing || {}) };
-  const name = h('input.big-input', { type: 'text', value: d.name, maxlength: 40, placeholder: 'z. B. Zucchini', 'aria-label': 'Name' });
+  const d = { name: '', cat: 'veg', cold: false, std: false, icon: '', draw: '', avail: true, ...(ing || {}) };
+  const name = h('input.big-input', { type: 'text', value: d.name, maxlength: 40, placeholder: 'z. B. Zucchini', 'aria-label': 'Name', oninput: () => suggest() });
+  const redraw = [];
+  const touched = new Set(); // selbst angetippt → Vorschlag nach Namen ändert das nicht mehr
+  const start = { cat: d.cat, cold: d.cold };
   const seg = (opts, key) => {
     const wrap = h('div.segmented', { role: 'radiogroup' });
     const draw = () => wrap.replaceChildren(...opts.map(([v, label]) => h('button', {
       role: 'radio', 'aria-checked': String(d[key] === v), class: d[key] === v ? 'on' : '', text: label,
-      onclick: () => { d[key] = v; draw(); },
+      onclick: () => { d[key] = v; touched.add(key); draw(); },
     })));
     draw();
+    redraw.push(draw);
     return wrap;
   };
-  const iconInput = h('input.icon-input', { type: 'text', value: d.icon, maxlength: 8, 'aria-label': 'Eigenes Emoji', placeholder: '🙂', oninput: () => { d.icon = iconInput.value.trim(); drawIcons(); } });
-  const iconGrid = h('div.emoji-grid');
-  const drawIcons = () => iconGrid.replaceChildren(...EMOJIS.map((e) => h('button.emoji-btn', {
-    text: e, class: d.icon === e ? 'on' : '', 'aria-label': 'Symbol ' + e,
-    onclick: () => { d.icon = d.icon === e ? '' : e; iconInput.value = d.icon; drawIcons(); },
-  })));
-  drawIcons();
+  // ---- Symbol: eigene Zeichnungen, darunter (zugeklappt) Emojis ----
+  let picked = !isNew; // selbst gewählt → Vorschlag nach Namen greift nicht mehr ein
+  let autoName = '';
+  const preview = h('span.sym-preview', { 'aria-hidden': 'true' });
+  const symText = h('span.muted.small');
+  const buttons = [];
+  const mark = () => {
+    preview.replaceChildren(symbol(d, '🍽️'));
+    symText.textContent = d.draw ? (picked ? 'So sieht die Zutat überall aus.' : 'Vorschlag nach dem Namen, du kannst alles ändern.') : d.icon ? 'Emoji. Unten gibt es auch gezeichnete Symbole.' : 'Noch kein Symbol gewählt.';
+    for (const [b, k, e] of buttons) {
+      const on = k ? d.draw === k : !d.draw && d.icon === e;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    }
+  };
+  function suggest() {
+    if (picked) return;
+    const k = kindOf(name.value);
+    d.draw = k === 'emoji' ? '' : k;
+    const group = DRAWINGS.find(([, , list]) => list.some(([x]) => x === k));
+    const veggie = /vegan|vegetar|veggie|pflanzlich/i.test(name.value);
+    if (!touched.has('cat')) d.cat = veggie ? 'veg' : group ? group[1] : start.cat;
+    if (!touched.has('cold')) d.cold = group ? group[2].find(([x]) => x === k)[2] === 'c' : start.cold;
+    redraw.forEach((f) => f());
+    mark();
+    // Vorgeschlagenes Symbol in der Auswahl sichtbar machen
+    const b = buttons.find((x) => x[1] && x[1] === d.draw);
+    if (b && box.isConnected) box.scrollTop += b[0].getBoundingClientRect().top - box.getBoundingClientRect().top - 90;
+  }
+  const pickDrawing = (k, label, cat, cold) => {
+    picked = true;
+    d.draw = d.draw === k ? '' : k;
+    // Neue Zutat ohne eigenen Namen: Name, Kategorie und kalt/warm gleich mit übernehmen
+    if (isNew && d.draw && (!name.value.trim() || name.value === autoName)) {
+      autoName = label;
+      name.value = label;
+      if (!touched.has('cat')) d.cat = cat;
+      if (!touched.has('cold')) d.cold = cold;
+      redraw.forEach((f) => f());
+    }
+    mark();
+  };
+  const drawGroups = DRAWINGS.map(([title, cat, list]) => h('section',
+    h('h4.sym-title', { text: title }),
+    h('div.sym-grid', list.map(([k, label, c]) => {
+      const b = h('button.sym-btn', { onclick: () => pickDrawing(k, label, cat, c === 'c') }, drawingSVG(k, label), h('span', { text: label }));
+      buttons.push([b, k, '']);
+      return b;
+    }))));
+  const box = h('div.sym-box', { tabindex: '0', 'aria-label': 'Gezeichnete Symbole' }, drawGroups);
+  const emojiGrid = h('div.emoji-grid', [...new Set([...(d.icon ? [d.icon] : []), ...EMOJIS])].map((e) => {
+    const b = h('button.emoji-btn', { text: e, 'aria-label': 'Symbol ' + e, onclick: () => { picked = true; d.icon = !d.draw && d.icon === e ? '' : e; d.draw = ''; mark(); } });
+    buttons.push([b, '', e]);
+    return b;
+  }));
+  mark();
   const s = sheet(isNew ? 'Neue Zutat' : 'Zutat bearbeiten', [
     h('label.field', h('span', { text: 'Name' }), name),
     h('div.field', h('span', { text: 'Kategorie' }), seg([['veg', '🌱 Vegetarisch'], ['meat', '🥩 Fleisch & Fisch']], 'cat')),
     h('div.field', h('span', { text: 'Wann kommt sie drauf?' }), seg([[false, '🔥 Vor dem Backen'], [true, '❄️ Nach dem Backen (kalt)']], 'cold')),
     h('div.field', h('span', { text: 'Standardzutat?' }), seg([[false, 'Nein'], [true, '⭐ Ja, immer vorausgewählt']], 'std')),
-    h('div.field', h('span', { text: 'Symbol (optional)' }), iconGrid, h('div.row', h('span.muted.small', { text: 'oder eigenes Emoji:' }), iconInput)),
+    h('div.field', h('span', { text: 'Symbol' }),
+      h('div.sym-now', preview, symText),
+      box,
+      h('details.sym-emoji', h('summary', { text: 'Lieber ein Emoji' }), emojiGrid)),
     h('div.row.end',
       isNew ? null : h('button.btn.danger.ghost', {
         onclick: async () => {
@@ -148,4 +205,8 @@ function editSheet(ing) {
       }, isNew ? 'Hinzufügen' : 'Speichern')),
   ], { wide: true });
   if (isNew) setTimeout(() => name.focus(), 50);
+  else setTimeout(() => {
+    const b = buttons.find((x) => x[1] && x[1] === d.draw);
+    if (b) box.scrollTop += b[0].getBoundingClientRect().top - box.getBoundingClientRect().top - 90;
+  }, 50);
 }

@@ -12,7 +12,7 @@ Adresse (nach dem Hochladen): https://mathiasschwab96-commits.github.io/pizzaabe
 
 | Phase | Wer | Was |
 |---|---|---|
-| 1 Zutaten | du | Zutaten antippen, die heute da sind · ⭐ Standardzutaten · neue Zutat (Name, Vegetarisch / Fleisch & Fisch, ❄️ kalt, Emoji) · bearbeiten/löschen (mit Rückgängig) |
+| 1 Zutaten | du | Zutaten antippen, die heute da sind · ⭐ Standardzutaten · neue Zutat (Name, Vegetarisch / Fleisch & Fisch, ❄️ kalt, gezeichnetes Symbol oder Emoji) · bearbeiten/löschen (mit Rückgängig) |
 | 2 Bestellen | Gäste | Name → Belag (große Kacheln, Vegetarisch 🌱 / Fleisch & Fisch 🥩 getrennt, ❄️ kalte Zutaten markiert, Standardzutaten vorausgewählt, alles Gewählte sammelt sich oben unter „Schon drauf ✅“) → Wunsch (Notiz mit Schnellwahl) → Check → Fertig |
 | 3 Backen | du | Warteschlange mit Drag & Drop (☰), 🎲 Würfeln, zu zweit backen: „🔥 Im Ofen“ (mit den kalten Zutaten) und „👩‍🍳 Jetzt belegen“ gleichzeitig, Zutaten in Belag-Reihenfolge zum Abhaken, Notiz hervorgehoben, „Pizza 3 von 8“, Vorschau der nächsten, Erledigt-Liste mit Zurückholen, Bildschirm bleibt an |
 
@@ -39,8 +39,8 @@ Adresse (nach dem Hochladen): https://mathiasschwab96-commits.github.io/pizzaabe
 
 ## 🎁 Kreative Extras zum Entdecken
 
-1. **Live belegte Pizza** – eine gezeichnete Pizza (SVG) belegt sich beim Antippen; Salami, Pilze, Oliven,
-   Rucola, Burrata & Co. fallen animiert auf den Teig, Tomatensauce verläuft. Unbekannte Zutaten erscheinen als ihr Emoji.
+1. **Live belegte Pizza Napoletana** – eine gezeichnete Pizza (SVG) mit luftigem Rand und Leopardenflecken belegt sich beim Antippen; Salami, Pilze, Oliven,
+   Rucola, Burrata & Co. fallen animiert auf den Teig, Tomatensauce verläuft. Über 70 Zutaten haben eine eigene Zeichnung, die auch als Symbol auf Kacheln und Listen steht. Unbekannte erscheinen als ihr Emoji.
 2. **Lustige Pizzanamen** passend zum Belag („La Piccante di Anna“, „Aloha Clara!“, „Mamma Mia, Ben!“) – mit 🎲 neu würfeln.
 3. **Danke-Bildschirm mit Holzofen** – die Pizza fliegt in den Ofen, Basilikum-Konfetti.
 4. **„Ab in den Ofen“ und „Fertig“** – die Pizza fliegt in den Ofen-Bereich, die nächste Karte schiebt sich herein,
@@ -81,7 +81,8 @@ topping-order.js      Belag-Reihenfolge ändern (⚙️)
 drag.js               Sortieren per Ziehen am ☰
 pair.js               Koppeln: QR-Karte, Code-Eingabe, Scanner
 sync.js               Gerätekopplung (PeerJS/WebRTC), Postausgang, Wiederverbinden
-pizza.js              Pizza-Zeichnung (SVG) und Pizzanamen
+pizza.js              Pizza Napoletana (SVG) und Pizzanamen
+drawings.js           Gezeichnete Zutaten: Formen, Symbole, Erkennung am Namen, Auswahl
 fx.js                 Töne, Vibration, Konfetti, Flug-Animation, Wake Lock
 ui.js                 Bausteine (Elemente, Hinweise, Fenster)
 sw.js                 Service Worker (CACHE-Version!)
@@ -92,7 +93,7 @@ lib/                  peerjs.min.js, qr.js
 
 ## Datenversion
 
-Alle gespeicherten Objekte und Sicherungsdateien tragen `schema` (aktuell **2**, siehe `db.js`).
+Alle gespeicherten Objekte und Sicherungsdateien tragen `schema` (aktuell **3**, siehe `db.js`).
 Beim Lesen laufen sie durch die `norm…`-Funktionen in `db.js`, die ältere Stände ergänzen und unbekannte
 Felder aufbewahren. So bleiben Daten und Sicherungen auch mit späteren Versionen lesbar.
 

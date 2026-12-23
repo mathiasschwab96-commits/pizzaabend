@@ -3,12 +3,12 @@
 // Alle App-Dateien einer Version werden gemeinsam gespeichert und gemeinsam ausgeliefert
 // (kein Mix aus alten und neuen Dateien). Neue Version = CACHE-Name erhöhen; der Browser lädt
 // dann alle Dateien neu und aktiviert sie.
-const CACHE = 'pizzaabend-v1.1.0';
+const CACHE = 'pizzaabend-v1.2.0';
 const ASSETS = [
   './', './index.html', './styles.css', './manifest.webmanifest',
   './app.js', './store.js', './db.js', './ui.js', './fx.js', './pizza.js',
   './setup.js', './order.js', './bake.js', './pair.js', './sync.js',
-  './drag.js', './topping-order.js',
+  './drag.js', './topping-order.js', './drawings.js',
   './lib/peerjs.min.js', './lib/qr.js',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png',
 ];

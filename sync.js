@@ -165,7 +165,7 @@ function ingsMsg() {
     schema: SCHEMA,
     dayId: S.day.id,
     opts: orderOpts(),
-    list: menuIngs().map(({ id, name, cat, cold, std, icon, pos, posCold, uses, lastUsed }) => ({ id, name, cat, cold, std, icon, pos, posCold, uses, lastUsed, schema: SCHEMA })),
+    list: menuIngs().map(({ id, name, cat, cold, std, icon, draw, pos, posCold, uses, lastUsed }) => ({ id, name, cat, cold, std, icon, draw, pos, posCold, uses, lastUsed, schema: SCHEMA })),
   };
 }
 function broadcastIngs() {
